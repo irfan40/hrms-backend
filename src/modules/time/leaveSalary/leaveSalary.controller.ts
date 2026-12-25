@@ -12,7 +12,7 @@ export class LeaveSalaryController {
         total: result.total,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to fetch leave salaries',
       });
@@ -35,7 +35,7 @@ export class LeaveSalaryController {
         data: record,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to fetch leave salary record',
       });
@@ -50,7 +50,7 @@ export class LeaveSalaryController {
         data: metrics,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to fetch leave salary metrics',
       });
@@ -59,18 +59,19 @@ export class LeaveSalaryController {
 
   async calculateEncashment(req: Request, res: Response): Promise<void> {
     try {
-      const { employeeId, daysEncashing, leaveType } = req.body;
+      const { employeeId, daysEncashing, leaveType, dailyRate } = req.body;
       const calculation = await leaveSalaryService.calculateEncashment(
         employeeId,
         Number(daysEncashing) || 0,
-        leaveType
+        leaveType,
+        Number(dailyRate) || 0
       );
       res.status(200).json({
         success: true,
         data: calculation,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to calculate encashment',
       });
@@ -86,7 +87,7 @@ export class LeaveSalaryController {
         data: created,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to create leave salary encashment',
       });
@@ -110,7 +111,7 @@ export class LeaveSalaryController {
         data: updated,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to update leave salary encashment',
       });
@@ -135,7 +136,7 @@ export class LeaveSalaryController {
         data: updated,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to update leave salary status',
       });
@@ -158,7 +159,7 @@ export class LeaveSalaryController {
         message: 'Leave salary encashment deleted successfully',
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to delete leave salary encashment',
       });

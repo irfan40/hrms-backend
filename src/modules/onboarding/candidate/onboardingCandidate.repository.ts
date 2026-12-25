@@ -1,6 +1,7 @@
 import { OnboardingCandidateModel } from './onboardingCandidate.model';
 import { IOnboardingCandidateDocument, OnboardingQueryParams, OnboardingReportSummary } from '../onboarding.types';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class OnboardingCandidateRepository {
   async create(data: Partial<IOnboardingCandidateDocument>): Promise<IOnboardingCandidateDocument> {
@@ -13,7 +14,7 @@ export class OnboardingCandidateRepository {
   }
 
   async update(id: string, data: Partial<IOnboardingCandidateDocument>): Promise<IOnboardingCandidateDocument | null> {
-    return OnboardingCandidateModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return OnboardingCandidateModel.findByIdAndUpdate<IOnboardingCandidateDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<IOnboardingCandidateDocument | null> {
@@ -60,7 +61,8 @@ export class OnboardingCandidateRepository {
 
   async getReportsSummary(): Promise<OnboardingReportSummary> {
     await this.seedIfEmpty();
-    const items = await OnboardingCandidateModel.find();
+    // Only the fields the summary reads, as plain objects.
+    const items = await OnboardingCandidateModel.find({}, 'status backgroundVerification offer.offerDate startDate').lean();
     const totalOnboarding = items.length;
     const completedCount = items.filter((i) => i.status === 'Completed').length;
     const inProgressCount = items.filter((i) => i.status === 'In Progress' || i.status === 'Offer Accepted' || i.status === 'Contract Signed').length;
@@ -82,7 +84,7 @@ export class OnboardingCandidateRepository {
         }
       }
     }
-    const complianceRate = totalChecks > 0 ? Math.round((verifiedChecks / totalChecks) * 1000) / 10 : 100;
+    const complianceRate = totalChecks > 0 ? Math.round((verifiedChecks / totalChecks) * 1000) / 10 : 0;
 
     let totalDays = 0;
     let countDays = 0;
@@ -97,7 +99,7 @@ export class OnboardingCandidateRepository {
         }
       }
     }
-    const averageOnboardingDays = countDays > 0 ? Math.round(totalDays / countDays) : 14;
+    const averageOnboardingDays = countDays > 0 ? Math.round(totalDays / countDays) : 0;
 
     return {
       totalOnboarding,
@@ -110,6 +112,7 @@ export class OnboardingCandidateRepository {
   }
 
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await OnboardingCandidateModel.countDocuments();
     if (count > 0) return;
 

@@ -187,7 +187,7 @@ export class JobPostingService {
     return {
       connected: true,
       status: 'synchronized',
-      operationalStatus: '100% Operational',
+      operationalStatus: 'Synchronized',
       platform: 'LetsGetIn Talent Network',
       activePostingsCount: total,
       jobsSynchronized: total,

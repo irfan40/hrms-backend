@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { profileService, ProfileService } from './profile.service';
 import { sendResponse } from '../../common/utils/apiResponse';
+import { authService } from '../auth/auth.service';
 import {
   updateProfileSchema,
   changePasswordSchema,
@@ -9,9 +10,8 @@ import {
   notifIdParamSchema,
 } from './profile.validator';
 
-// Resolve userId from request – when auth middleware is wired, use req.user?.id; otherwise 'default'
-const resolveUserId = (req: Request): string =>
-  (req as any).user?.id || (req as any).user?.userId || 'default';
+// The signed-in user (authMiddleware guarantees req.user on every profile route).
+const resolveUserId = (req: Request): string => req.user!.id;
 
 export class ProfileController {
   constructor(private service: ProfileService = profileService) {}
@@ -43,8 +43,9 @@ export class ProfileController {
     try {
       const userId = resolveUserId(req);
       const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
-      const result = await this.service.changePassword(userId, currentPassword, newPassword);
-      sendResponse({ res, statusCode: 200, message: result.message });
+      // The profile screen changes the real sign-in password of the current account.
+      const result = await authService.changeOwnPassword(userId, currentPassword, newPassword);
+      sendResponse({ res, statusCode: 200, message: 'Password changed successfully', data: result });
     } catch (err) {
       next(err);
     }

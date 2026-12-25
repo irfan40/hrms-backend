@@ -33,7 +33,7 @@ const EmployeeDocumentSchema = new Schema<IEmployeeDocument>(
     employeeRef: { type: Schema.Types.ObjectId, ref: 'Employee', index: true },
     fileUrl: { type: String, default: '', trim: true },
     fileType: { type: String, default: 'PDF', trim: true },
-    fileSize: { type: Number, default: 1024 },
+    fileSize: { type: Number, default: 0 },
     status: { type: String, default: 'Active', trim: true },
     expiryDate: { type: String, default: '' },
     modified: { type: String, default: () => new Date().toISOString().split('T')[0] },

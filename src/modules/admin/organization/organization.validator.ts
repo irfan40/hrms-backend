@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -31,4 +32,4 @@ export const addLocationSchema = z.object({
   employees: z.number().optional().default(1),
 });
 
-export const updateLocationSchema = addLocationSchema.partial();
+export const updateLocationSchema = partialUpdate(addLocationSchema);

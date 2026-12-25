@@ -55,7 +55,7 @@ export interface IEmployeeReportData {
     terminatedCount: number;
     retentionRate: number;
     turnoverRate: number;
-    averageTenureYears: number;
+    averageTenureYears: number | null;
     maleCount: number;
     femaleCount: number;
   };
@@ -223,7 +223,7 @@ export interface IOnboardingReportData {
     inProgressCount: number;
     verificationPendingCount: number;
     completionRate: number;
-    avgCompletionDays: number;
+    avgCompletionDays: number | null;
   };
   statusDistribution: IDistributionItem[];
   departmentBreakdown: Array<{
@@ -252,7 +252,7 @@ export interface IOffboardingReportData {
     noticePeriodCount: number;
     settlementPendingCount: number;
     clearanceInProgressCount: number;
-    avgExitProcessingDays: number;
+    avgExitProcessingDays: number | null;
   };
   separationTypeDistribution: IDistributionItem[];
   departmentBreakdown: Array<{
@@ -345,7 +345,7 @@ export interface IWellnessReportData {
     totalHealthClaims: number;
     approvedHealthClaimsAmount: number;
     totalFringeReimbursed: number;
-    avgWellnessDaysUsed: number;
+    avgWellnessDaysUsed: number | null;
   };
   programCategoryDistribution: IDistributionItem[];
   fringeCategoryDistribution: IDistributionItem[];
@@ -372,9 +372,9 @@ export interface IEventsReportData {
     totalEvents: number;
     upcomingEvents: number;
     completedEvents: number;
-    totalBudget: number;
-    totalSpent: number;
-    budgetUtilizationRate: number;
+    totalBudget: number | null;
+    totalSpent: number | null;
+    budgetUtilizationRate: number | null;
     totalAttendees: number;
   };
   eventTypeDistribution: IDistributionItem[];
@@ -399,7 +399,7 @@ export interface INotificationsReportData {
     totalNotifications: number;
     sentCount: number;
     draftCount: number;
-    totalAudienceReach: number;
+    totalAudienceReach: number | null;
     activeChannelsCount: number;
   };
   channelDistribution: IDistributionItem[];
@@ -603,7 +603,7 @@ export interface IRecognitionCandidate {
     appraisalRating: number;
     completedTasks: number;
     attendanceRate: number;
-    tenureYears: number;
+    tenureYears: number | null;
   };
   status: 'Proposed' | 'Approved';
   isApprovedWinner: boolean;

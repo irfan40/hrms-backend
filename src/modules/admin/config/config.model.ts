@@ -14,7 +14,7 @@ export interface IConfigurationDoc extends Document {
 
 const ConfigurationSchema = new Schema<IConfigurationDoc>(
   {
-    emailConfig: { type: Schema.Types.Mixed, default: { mailSentEngine: 'SMTP', sendAsEmail: 'admin@huremaso.org', smtpHost: 'smtp.huremaso.org', smtpPort: 587 } },
+    emailConfig: { type: Schema.Types.Mixed, default: { mailSentEngine: 'SMTP', sendAsEmail: '', smtpHost: '', smtpPort: 587 } },
     emailSubscriptions: { type: Schema.Types.Mixed, default: { leaveApproval: true, onboardingAlerts: true, systemAlerts: true } },
     localization: { type: Schema.Types.Mixed, default: { language: 'en_US', dateFormat: 'YYYY-MM-DD', timeZone: 'UTC+05:30' } },
     modules: { type: Schema.Types.Mixed, default: { recruitment: true, leave: true, attendance: true, payroll: true, performance: true } },

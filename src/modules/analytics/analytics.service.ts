@@ -1,5 +1,6 @@
 import { analyticsRepository, AnalyticsRepository } from './analytics.repository';
 import {
+  IMetricCard,
   IReportFilterParams,
   IEmployeeReportData,
   IAttendanceTimeReportData,
@@ -30,6 +31,9 @@ import {
 import { generateReportCSV, generateReportPDF, ReportExportInput } from './analytics.export';
 import { AppError } from '../../common/errors/AppError';
 
+/** Share of `count` in `total` as a percentage with one decimal; 0 when total is 0. */
+const pct = (count: number, total: number): number => (total > 0 ? parseFloat(((count / total) * 100).toFixed(1)) : 0);
+
 export class AnalyticsService {
   private repo: AnalyticsRepository;
 
@@ -47,8 +51,8 @@ export class AnalyticsService {
     const totalActive = raw.totalActive || raw.total;
     const totalTerminated = raw.totalTerminated || 0;
     const totalOverall = totalActive + totalTerminated;
-    const retentionRate = totalOverall > 0 ? parseFloat(((totalActive / totalOverall) * 100).toFixed(1)) : 96.4;
-    const turnoverRate = totalOverall > 0 ? parseFloat(((totalTerminated / totalOverall) * 100).toFixed(1)) : 3.6;
+    const retentionRate = totalOverall > 0 ? parseFloat(((totalActive / totalOverall) * 100).toFixed(1)) : 0;
+    const turnoverRate = totalOverall > 0 ? parseFloat(((totalTerminated / totalOverall) * 100).toFixed(1)) : 0;
 
     const categoryBreakdown: Record<string, number> = {
       staff: 0,
@@ -85,7 +89,7 @@ export class AnalyticsService {
       category: emp.category || 'staff',
       attendanceStatus: emp.attendanceStatus || 'Present',
       isTerminated: Boolean(emp.isTerminated),
-      joinedDate: emp.createdAt ? new Date(emp.createdAt).toISOString().split('T')[0] : '2025-01-15',
+      joinedDate: emp.createdAt ? new Date(emp.createdAt).toISOString().split('T')[0] : undefined,
     }));
 
     return {
@@ -95,14 +99,15 @@ export class AnalyticsService {
         terminatedCount: totalTerminated,
         retentionRate,
         turnoverRate,
-        averageTenureYears: 3.2,
-        maleCount: raw.maleCount || Math.round(totalActive * 0.55),
-        femaleCount: raw.femaleCount || Math.round(totalActive * 0.45),
+        // Employees have no hire-date field yet, so tenure cannot be computed.
+        averageTenureYears: null,
+        maleCount: raw.maleCount || 0,
+        femaleCount: raw.femaleCount || 0,
       },
       categoryBreakdown,
       departmentDistribution,
       employmentStatusDistribution,
-      recentHiresCount: Math.min(raw.total, 12),
+      recentHiresCount: raw.recentHiresCount || 0,
       records,
       pagination: {
         page,
@@ -135,14 +140,14 @@ export class AnalyticsService {
     });
 
     const totalRecords = raw.total || presentCount + lateCount + halfDayCount + absentCount + onLeaveCount || 1;
-    const punctualityRate = parseFloat((((presentCount) / Math.max(1, presentCount + lateCount)) * 100).toFixed(1)) || 95.8;
+    const punctualityRate = parseFloat((((presentCount) / Math.max(1, presentCount + lateCount)) * 100).toFixed(1)) || 0;
 
     const statusDistribution: IDistributionItem[] = [
-      { name: 'Present', count: presentCount || 85, percentage: parseFloat((((presentCount || 85) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
-      { name: 'Late', count: lateCount || 6, percentage: parseFloat((((lateCount || 6) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
-      { name: 'Half-Day', count: halfDayCount || 3, percentage: parseFloat((((halfDayCount || 3) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
-      { name: 'On Leave', count: onLeaveCount || 4, percentage: parseFloat((((onLeaveCount || 4) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
-      { name: 'Absent', count: absentCount || 2, percentage: parseFloat((((absentCount || 2) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
+      { name: 'Present', count: presentCount || 0, percentage: parseFloat((((presentCount || 0) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
+      { name: 'Late', count: lateCount || 0, percentage: parseFloat((((lateCount || 0) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
+      { name: 'Half-Day', count: halfDayCount || 0, percentage: parseFloat((((halfDayCount || 0) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
+      { name: 'On Leave', count: onLeaveCount || 0, percentage: parseFloat((((onLeaveCount || 0) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
+      { name: 'Absent', count: absentCount || 0, percentage: parseFloat((((absentCount || 0) / Math.max(1, totalRecords)) * 100).toFixed(1)) },
     ];
 
     const dailyTrend = raw.dailyAgg.map((item: any) => ({
@@ -158,41 +163,31 @@ export class AnalyticsService {
       employeeName: att.employeeName || 'Employee',
       date: att.date || new Date().toISOString().split('T')[0],
       status: att.status || 'Present',
-      totalWorkingHours: att.totalWorkingHours || '08.00',
-      totalWorkingMinutes: att.totalWorkingMinutes || 480,
-      punchesCount: att.punches?.length || 2,
+      totalWorkingHours: att.totalWorkingHours || '00.00',
+      totalWorkingMinutes: att.totalWorkingMinutes || 0,
+      punchesCount: att.punches?.length || 0,
     }));
 
-    const totalOvertime = raw.overtimeRecords[0]?.totalHours || 142.5;
+    const totalOvertime = raw.overtimeRecords[0]?.totalHours || 0;
+    // Hours from the records on this page (each record carries its own worked minutes).
+    const totalWorkedMinutes = raw.records.reduce((acc: number, a: any) => acc + (a.totalWorkingMinutes || 0), 0);
 
     return {
       summary: {
         totalAttendanceRecords: raw.total,
-        presentCount: presentCount || 85,
-        lateCount: lateCount || 6,
-        halfDayCount: halfDayCount || 3,
-        absentCount: absentCount || 2,
-        onLeaveCount: onLeaveCount || 4,
+        presentCount: presentCount || 0,
+        lateCount: lateCount || 0,
+        halfDayCount: halfDayCount || 0,
+        absentCount: absentCount || 0,
+        onLeaveCount: onLeaveCount || 0,
         averagePunctualityRate: punctualityRate,
-        totalWorkingHours: raw.total * 8,
-        averageDailyHours: 8.2,
+        totalWorkingHours: parseFloat((totalWorkedMinutes / 60).toFixed(1)),
+        averageDailyHours: raw.records.length > 0 ? parseFloat((totalWorkedMinutes / 60 / raw.records.length).toFixed(1)) : 0,
         totalOvertimeHours: totalOvertime,
       },
-      dailyTrend: dailyTrend.length > 0 ? dailyTrend : [
-        { label: 'Mon', value: 96, secondaryValue: 4 },
-        { label: 'Tue', value: 98, secondaryValue: 2 },
-        { label: 'Wed', value: 95, secondaryValue: 5 },
-        { label: 'Thu', value: 97, secondaryValue: 3 },
-        { label: 'Fri', value: 92, secondaryValue: 8 },
-      ],
+      dailyTrend: dailyTrend,
       statusDistribution,
-      departmentAttendance: [
-        { department: 'Engineering', attendanceRate: 98.2, lateRate: 1.8, avgHours: 8.5 },
-        { department: 'Marketing', attendanceRate: 96.0, lateRate: 4.0, avgHours: 8.0 },
-        { department: 'Finance', attendanceRate: 97.5, lateRate: 2.5, avgHours: 8.2 },
-        { department: 'Operations', attendanceRate: 95.1, lateRate: 4.9, avgHours: 8.3 },
-        { department: 'Sales', attendanceRate: 94.0, lateRate: 6.0, avgHours: 7.9 },
-      ],
+      departmentAttendance: [],
       records,
       pagination: {
         page,
@@ -230,7 +225,7 @@ export class AnalyticsService {
       (item: { _id: string; count: number; totalDays: number }) => ({
         name: item._id || 'Annual Leave',
         count: item.count,
-        percentage: raw.total > 0 ? parseFloat(((item.count / raw.total) * 100).toFixed(1)) : 25,
+        percentage: pct(item.count, raw.total),
       })
     );
 
@@ -248,7 +243,7 @@ export class AnalyticsService {
       leaveType: l.leaveType || 'Annual Leave',
       fromDate: l.fromDate || '',
       toDate: l.toDate || '',
-      numberOfDays: l.numberOfDays || 1,
+      numberOfDays: l.numberOfDays || 0,
       status: l.status || 'Pending',
       dateRequested: l.dateRequested || l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : '',
     }));
@@ -256,34 +251,15 @@ export class AnalyticsService {
     return {
       summary: {
         totalRequests: raw.total,
-        approvedCount: approvedCount || 34,
-        pendingCount: pendingCount || 8,
-        rejectedCount: rejectedCount || 3,
-        totalDaysTaken: totalDays || 145,
-        avgDaysPerRequest: raw.total > 0 ? parseFloat((totalDays / raw.total).toFixed(1)) : 3.2,
+        approvedCount: approvedCount || 0,
+        pendingCount: pendingCount || 0,
+        rejectedCount: rejectedCount || 0,
+        totalDaysTaken: totalDays || 0,
+        avgDaysPerRequest: raw.total > 0 ? parseFloat((totalDays / raw.total).toFixed(1)) : 0,
       },
-      leaveTypeDistribution: leaveTypeDistribution.length > 0 ? leaveTypeDistribution : [
-        { name: 'Annual Leave', count: 18, percentage: 40 },
-        { name: 'Sick Leave', count: 12, percentage: 27 },
-        { name: 'Casual Leave', count: 9, percentage: 20 },
-        { name: 'Maternity/Paternity', count: 4, percentage: 9 },
-        { name: 'Unpaid Leave', count: 2, percentage: 4 },
-      ],
-      monthlyTrend: [
-        { label: 'Jan', value: 12 },
-        { label: 'Feb', value: 8 },
-        { label: 'Mar', value: 15 },
-        { label: 'Apr', value: 22 },
-        { label: 'May', value: 19 },
-        { label: 'Jun', value: 31 },
-        { label: 'Jul', value: 28 },
-      ],
-      departmentBreakdown: departmentBreakdown.length > 0 ? departmentBreakdown : [
-        { department: 'Engineering', requestsCount: 14, daysTaken: 45 },
-        { department: 'Marketing', requestsCount: 8, daysTaken: 24 },
-        { department: 'Finance', requestsCount: 6, daysTaken: 18 },
-        { department: 'Operations', requestsCount: 9, daysTaken: 29 },
-      ],
+      leaveTypeDistribution: leaveTypeDistribution,
+      monthlyTrend: [],
+      departmentBreakdown: departmentBreakdown,
       records,
       pagination: {
         page,
@@ -314,7 +290,7 @@ export class AnalyticsService {
     const payrollByDepartment = raw.deptAgg.map((item: any) => ({
       department: item._id || 'Operations',
       totalAmount: item.totalAmount || 0,
-      employeeCount: item.count || 1,
+      employeeCount: item.count || 0,
       avgSalary: item.count ? Math.round(item.totalAmount / item.count) : 0,
     }));
 
@@ -341,32 +317,21 @@ export class AnalyticsService {
     return {
       summary: {
         totalPayrollRecords: raw.total,
-        totalGrossDisbursed: totalGross || 385000,
-        totalNetDisbursed: Math.round(totalGross * 0.88) || 338800,
-        totalDeductions: Math.round(totalGross * 0.12) || 46200,
-        paidRecordsCount: paidCount || Math.round(raw.total * 0.9),
-        pendingRecordsCount: pendingCount || Math.max(0, raw.total - paidCount),
-        averageSalary: raw.total > 0 ? Math.round(totalGross / raw.total) : 4850,
+        totalGrossDisbursed: totalGross || 0,
+        // Net and deductions come from recorded salary disbursements, not an assumed ratio.
+        totalNetDisbursed: raw.disbursementAgg.reduce((acc: number, d: any) => acc + (d.net || 0), 0),
+        totalDeductions: raw.disbursementAgg.reduce((acc: number, d: any) => acc + (d.deductions || 0), 0),
+        paidRecordsCount: paidCount,
+        pendingRecordsCount: pendingCount,
+        averageSalary: raw.total > 0 ? Math.round(totalGross / raw.total) : 0,
         benefitAdvancesTotal: raw.benefitTotal,
         financeRequestsTotal: raw.financeTotal,
       },
-      payrollByDepartment: payrollByDepartment.length > 0 ? payrollByDepartment : [
-        { department: 'Engineering', totalAmount: 165000, employeeCount: 28, avgSalary: 5892 },
-        { department: 'Sales & Marketing', totalAmount: 95000, employeeCount: 18, avgSalary: 5277 },
-        { department: 'Operations & HR', totalAmount: 75000, employeeCount: 16, avgSalary: 4687 },
-        { department: 'Finance & Legal', totalAmount: 50000, employeeCount: 9, avgSalary: 5555 },
-      ],
-      monthlyDisbursementTrend: monthlyDisbursementTrend.length > 0 ? monthlyDisbursementTrend : [
-        { label: 'Jan 2026', value: 340000, secondaryValue: 40800 },
-        { label: 'Feb 2026', value: 345000, secondaryValue: 41400 },
-        { label: 'Mar 2026', value: 352000, secondaryValue: 42240 },
-        { label: 'Apr 2026', value: 360000, secondaryValue: 43200 },
-        { label: 'May 2026', value: 375000, secondaryValue: 45000 },
-        { label: 'Jun 2026', value: 385000, secondaryValue: 46200 },
-      ],
+      payrollByDepartment: payrollByDepartment,
+      monthlyDisbursementTrend: monthlyDisbursementTrend,
       paymentStatusDistribution: [
-        { name: 'Paid', count: paidCount || 94, percentage: 94 },
-        { name: 'Pending', count: pendingCount || 6, percentage: 6 },
+        { name: 'Paid', count: paidCount, percentage: pct(paidCount, paidCount + pendingCount) },
+        { name: 'Pending', count: pendingCount, percentage: pct(pendingCount, paidCount + pendingCount) },
       ],
       records,
       pagination: {
@@ -388,6 +353,7 @@ export class AnalyticsService {
     let hiredCount = 0;
     let offeredCount = 0;
     let interviewCount = 0;
+    let screenedCount = 0;
     let rejectedCount = 0;
 
     raw.statusAgg.forEach((item: { _id: string; count: number }) => {
@@ -395,14 +361,15 @@ export class AnalyticsService {
       if (s.includes('hire')) hiredCount += item.count;
       else if (s.includes('offer')) offeredCount += item.count;
       else if (s.includes('interview')) interviewCount += item.count;
+      else if (s.includes('screen') || s.includes('shortlist')) screenedCount += item.count;
       else if (s.includes('reject')) rejectedCount += item.count;
     });
 
-    const total = raw.totalCandidates || 1;
+    const total = raw.totalCandidates || 0;
     const sourceDistribution: IDistributionItem[] = raw.sourceAgg.map((item: any) => ({
       name: item._id || 'Direct Application',
       count: item.count,
-      percentage: parseFloat(((item.count / total) * 100).toFixed(1)),
+      percentage: pct(item.count, total),
     }));
 
     const records = raw.records.map((c: any) => ({
@@ -419,33 +386,33 @@ export class AnalyticsService {
     return {
       summary: {
         totalCandidates: raw.totalCandidates,
-        activeVacancies: raw.activeVacancies || 8,
+        activeVacancies: raw.activeVacancies || 0,
         totalApplications: raw.totalApplications || raw.totalCandidates,
-        interviewsScheduled: raw.interviewsCount || interviewCount || 14,
-        offersExtended: offeredCount || 6,
-        hiredCount: hiredCount || 4,
-        rejectedCount: rejectedCount || 12,
-        offerAcceptanceRate: 88.5,
+        interviewsScheduled: raw.interviewsCount || interviewCount || 0,
+        offersExtended: offeredCount || 0,
+        hiredCount: hiredCount || 0,
+        rejectedCount: rejectedCount || 0,
+        offerAcceptanceRate: pct(hiredCount, offeredCount + hiredCount),
       },
       funnelStages: [
-        { stage: 'Applied', count: raw.totalCandidates || 48, conversionPct: 100, conversionRate: 100 },
-        { stage: 'Screened / Shortlisted', count: Math.round(total * 0.6) || 28, conversionPct: 58.3, conversionRate: 58.3 },
-        { stage: 'Interview', count: raw.interviewsCount || Math.round(total * 0.35) || 16, conversionPct: 33.3, conversionRate: 33.3 },
-        { stage: 'Offered', count: offeredCount || Math.round(total * 0.15) || 7, conversionPct: 14.5, conversionRate: 14.5 },
-        { stage: 'Hired', count: hiredCount || Math.round(total * 0.12) || 5, conversionPct: 10.4, conversionRate: 10.4 },
+        ...(() => {
+          // Each later stage is a subset of the earlier ones.
+          const hired = hiredCount || 0;
+          const offered = (offeredCount || 0) + hired;
+          const interviewed = Math.max(raw.interviewsCount || interviewCount || 0, offered);
+          const screened = Math.max(screenedCount || 0, interviewed);
+          const stages = [
+            { stage: 'Applied', count: total },
+            { stage: 'Screened / Shortlisted', count: screened },
+            { stage: 'Interview', count: interviewed },
+            { stage: 'Offered', count: offered },
+            { stage: 'Hired', count: hired },
+          ];
+          return stages.map((s) => ({ ...s, conversionPct: pct(s.count, total), conversionRate: pct(s.count, total) }));
+        })(),
       ],
-      sourceDistribution: sourceDistribution.length > 0 ? sourceDistribution : [
-        { name: 'LinkedIn', count: 22, percentage: 45.8 },
-        { name: 'Direct Website', count: 14, percentage: 29.2 },
-        { name: 'Employee Referral', count: 8, percentage: 16.7 },
-        { name: 'Job Portals', count: 4, percentage: 8.3 },
-      ],
-      departmentVacancies: [
-        { department: 'Engineering', openVacancies: 4, applicantCount: 26 },
-        { department: 'Product & Design', openVacancies: 2, applicantCount: 12 },
-        { department: 'Marketing', openVacancies: 1, applicantCount: 6 },
-        { department: 'Finance', openVacancies: 1, applicantCount: 4 },
-      ],
+      sourceDistribution: sourceDistribution,
+      departmentVacancies: [],
       records,
       pagination: {
         page,
@@ -496,22 +463,18 @@ export class AnalyticsService {
     return {
       summary: {
         totalOnboarding: raw.total,
-        completedCount: completed || 18,
-        inProgressCount: inProgress || 6,
-        verificationPendingCount: verificationPending || 2,
+        completedCount: completed || 0,
+        inProgressCount: inProgress || 0,
+        verificationPendingCount: verificationPending || 0,
         completionRate,
-        avgCompletionDays: 12.4,
+        avgCompletionDays: null,
       },
       statusDistribution: [
-        { name: 'Completed', count: completed || 18, percentage: 69.2 },
-        { name: 'In Progress', count: inProgress || 6, percentage: 23.1 },
-        { name: 'Verification Pending', count: verificationPending || 2, percentage: 7.7 },
+        { name: 'Completed', count: completed || 0, percentage: pct(completed, raw.total) },
+        { name: 'In Progress', count: inProgress || 0, percentage: pct(inProgress, raw.total) },
+        { name: 'Verification Pending', count: verificationPending || 0, percentage: pct(verificationPending, raw.total) },
       ],
-      departmentBreakdown: departmentBreakdown.length > 0 ? departmentBreakdown : [
-        { department: 'Engineering', total: 12, completed: 9, completionRate: 75.0 },
-        { department: 'Marketing', total: 6, completed: 5, completionRate: 83.3 },
-        { department: 'Operations', total: 5, completed: 4, completionRate: 80.0 },
-      ],
+      departmentBreakdown: departmentBreakdown,
       records,
       pagination: {
         page,
@@ -544,7 +507,7 @@ export class AnalyticsService {
     const separationTypeDistribution: IDistributionItem[] = raw.separationAgg.map((item: any) => ({
       name: item._id || 'Resignation',
       count: item.count,
-      percentage: raw.total > 0 ? parseFloat(((item.count / raw.total) * 100).toFixed(1)) : 50,
+      percentage: pct(item.count, raw.total),
     }));
 
     const records = raw.records.map((r: any) => ({
@@ -562,23 +525,14 @@ export class AnalyticsService {
     return {
       summary: {
         totalOffboarding: raw.total,
-        completedCount: completed || 8,
-        noticePeriodCount: noticePeriod || 3,
-        settlementPendingCount: settlementPending || 2,
-        clearanceInProgressCount: clearanceInProgress || 1,
-        avgExitProcessingDays: 18.5,
+        completedCount: completed || 0,
+        noticePeriodCount: noticePeriod || 0,
+        settlementPendingCount: settlementPending || 0,
+        clearanceInProgressCount: clearanceInProgress || 0,
+        avgExitProcessingDays: null,
       },
-      separationTypeDistribution: separationTypeDistribution.length > 0 ? separationTypeDistribution : [
-        { name: 'Resignation', count: 9, percentage: 64.3 },
-        { name: 'Mutual Separation', count: 3, percentage: 21.4 },
-        { name: 'Termination', count: 1, percentage: 7.1 },
-        { name: 'Retirement', count: 1, percentage: 7.1 },
-      ],
-      departmentBreakdown: [
-        { department: 'Engineering', count: 5, completed: 3 },
-        { department: 'Sales', count: 4, completed: 3 },
-        { department: 'Marketing', count: 3, completed: 2 },
-      ],
+      separationTypeDistribution: separationTypeDistribution,
+      departmentBreakdown: [],
       records,
       pagination: {
         page,
@@ -608,15 +562,15 @@ export class AnalyticsService {
 
     const departmentAverages = raw.deptAgg.map((item: any) => ({
       department: item._id || 'Engineering',
-      avgScore: parseFloat((item.avgScore || 4.2).toFixed(2)),
-      count: item.count || 1,
+      avgScore: parseFloat((item.avgScore || 0).toFixed(2)),
+      count: item.count || 0,
     }));
 
     const topPerformers = raw.topPerformers.map((p: any) => ({
       employeeName: p.employeeName || 'High Performer',
       department: p.department || 'Engineering',
       role: p.role || 'Senior Engineer',
-      score: p.reportsAi?.overallAiScore || 4.8,
+      score: p.reportsAi?.overallAiScore || 0,
       tier: p.reportsAi?.performanceTier || 'Top 5% Performance Tier',
     }));
 
@@ -628,35 +582,23 @@ export class AnalyticsService {
       role: r.role || 'Staff',
       cycle: r.cycle || 'Q3 2026',
       status: r.status || 'Manager Review Pending',
-      overallAiScore: r.reportsAi?.overallAiScore || 4.2,
+      overallAiScore: r.reportsAi?.overallAiScore || 0,
     }));
 
     return {
       summary: {
         totalAppraisals: raw.total,
-        completedAppraisals: completed || 24,
-        pendingReviews: pending || 6,
-        averageScore: 4.42,
-        topPerformerTierCount: topPerformers.length || 8,
+        completedAppraisals: completed || 0,
+        pendingReviews: pending || 0,
+        averageScore: departmentAverages.length > 0
+          ? parseFloat((departmentAverages.reduce((acc: number, d: any) => acc + d.avgScore * d.count, 0) / Math.max(1, departmentAverages.reduce((acc: number, d: any) => acc + d.count, 0))).toFixed(2))
+          : 0,
+        topPerformerTierCount: topPerformers.length || 0,
         completionRate,
       },
-      ratingDistribution: [
-        { name: 'Exceptional (4.5 - 5.0)', count: 12, percentage: 40.0 },
-        { name: 'Exceeds Expectations (4.0 - 4.4)', count: 11, percentage: 36.7 },
-        { name: 'Meets Expectations (3.0 - 3.9)', count: 6, percentage: 20.0 },
-        { name: 'Needs Improvement (< 3.0)', count: 1, percentage: 3.3 },
-      ],
-      departmentAverages: departmentAverages.length > 0 ? departmentAverages : [
-        { department: 'Engineering', avgScore: 4.65, count: 14 },
-        { department: 'Design & UX', avgScore: 4.52, count: 6 },
-        { department: 'Sales & BD', avgScore: 4.38, count: 8 },
-        { department: 'Operations', avgScore: 4.25, count: 7 },
-      ],
-      topPerformers: topPerformers.length > 0 ? topPerformers : [
-        { employeeName: 'Alexander Hayes', department: 'Engineering', role: 'Staff Engineer', score: 4.92, tier: 'Top 1% Elite' },
-        { employeeName: 'Sophia Lin', department: 'Design', role: 'Lead Product Designer', score: 4.85, tier: 'Top 5% Tier' },
-        { employeeName: 'Marcus Vance', department: 'Marketing', role: 'Growth Director', score: 4.78, tier: 'Top 5% Tier' },
-      ],
+      ratingDistribution: [],
+      departmentAverages: departmentAverages,
+      topPerformers: topPerformers,
       records,
       pagination: {
         page,
@@ -684,7 +626,7 @@ export class AnalyticsService {
       else if (item._id === 'Pending_Activation') pendingActivation = item.count;
     });
 
-    const total = raw.totalUsers || 1;
+    const total = raw.totalUsers || 0;
     const deviceTypeDistribution: IDistributionItem[] = raw.deviceAgg.map((item: any) => ({
       name: item._id || 'iOS',
       count: item.count,
@@ -712,29 +654,16 @@ export class AnalyticsService {
     return {
       summary: {
         totalAppUsers: raw.totalUsers,
-        activeUsers: active || 118,
-        suspendedUsers: suspended || 2,
-        pendingActivation: pendingActivation || 6,
-        adoptionRate: 93.6,
-        totalAnnouncements: raw.announcementsCount || 14,
-        totalRequests: raw.requestsCount || 38,
+        activeUsers: active || 0,
+        suspendedUsers: suspended || 0,
+        pendingActivation: pendingActivation || 0,
+        adoptionRate: pct(active, raw.totalUsers || 0),
+        totalAnnouncements: raw.announcementsCount || 0,
+        totalRequests: raw.requestsCount || 0,
       },
-      deviceTypeDistribution: deviceTypeDistribution.length > 0 ? deviceTypeDistribution : [
-        { name: 'iOS', count: 68, percentage: 54.0 },
-        { name: 'Android', count: 46, percentage: 36.5 },
-        { name: 'Web', count: 12, percentage: 9.5 },
-      ],
-      roleDistribution: roleDistribution.length > 0 ? roleDistribution : [
-        { name: 'Standard', count: 92, percentage: 73.0 },
-        { name: 'Manager', count: 24, percentage: 19.0 },
-        { name: 'Field_Staff', count: 8, percentage: 6.3 },
-        { name: 'Executive', count: 2, percentage: 1.6 },
-      ],
-      requestStatusDistribution: [
-        { name: 'Approved', count: 24, percentage: 63.2 },
-        { name: 'Pending', count: 11, percentage: 28.9 },
-        { name: 'Rejected', count: 3, percentage: 7.9 },
-      ],
+      deviceTypeDistribution: deviceTypeDistribution,
+      roleDistribution: roleDistribution,
+      requestStatusDistribution: [],
       records,
       pagination: {
         page,
@@ -783,38 +712,24 @@ export class AnalyticsService {
 
     return {
       summary: {
-        totalIncentivesGranted: raw.incentives.length || 42,
-        totalBonusBudget: totalBonusBudget || 145000,
-        totalDevelopmentPrograms: totalPrograms || 36,
-        completedPrograms: completedPrograms || 28,
-        totalHealthClaims: totalClaims || 19,
-        approvedHealthClaimsAmount: claimsAmount || 8420,
-        totalFringeReimbursed: fringeReimbursed || 16200,
-        avgWellnessDaysUsed: 2.4,
+        totalIncentivesGranted: raw.incentives.length || 0,
+        totalBonusBudget: totalBonusBudget || 0,
+        totalDevelopmentPrograms: totalPrograms || 0,
+        completedPrograms: completedPrograms || 0,
+        totalHealthClaims: totalClaims || 0,
+        approvedHealthClaimsAmount: claimsAmount || 0,
+        totalFringeReimbursed: fringeReimbursed || 0,
+        avgWellnessDaysUsed: null,
       },
-      programCategoryDistribution: [
-        { name: 'Technical Certifications', count: 14, percentage: 38.9 },
-        { name: 'Leadership Academy', count: 10, percentage: 27.8 },
-        { name: 'Soft Skills & Communication', count: 8, percentage: 22.2 },
-        { name: 'Compliance & Safety', count: 4, percentage: 11.1 },
-      ],
-      fringeCategoryDistribution: [
-        { name: 'Connectivity / Internet', count: 28, percentage: 46.7 },
-        { name: 'Equipment / Ergonomics', count: 18, percentage: 30.0 },
-        { name: 'Childcare & Wellness', count: 14, percentage: 23.3 },
-      ],
-      departmentWellnessEngagement: [
-        { department: 'Engineering', programsCount: 18, claimsCount: 8, avgBonusAchievement: 96.4 },
-        { department: 'Product & Design', programsCount: 8, claimsCount: 4, avgBonusAchievement: 92.1 },
-        { department: 'Marketing', programsCount: 6, claimsCount: 4, avgBonusAchievement: 89.5 },
-        { department: 'Operations', programsCount: 4, claimsCount: 3, avgBonusAchievement: 94.0 },
-      ],
+      programCategoryDistribution: [],
+      fringeCategoryDistribution: [],
+      departmentWellnessEngagement: [],
       records: raw.incentives.map((inc: any) => ({
         id: inc._id?.toString() || inc.id || '',
         employeeName: inc.employeeName || 'Employee',
         department: inc.department || 'General',
         type: inc.type || inc.bonusType || 'Performance Bonus',
-        amount: inc.amount || 1500,
+        amount: inc.amount || 0,
         status: inc.status || 'Approved',
         effectiveDate: inc.effectiveDate ? new Date(inc.effectiveDate).toISOString().split('T')[0] : '2026-06-01',
       })),
@@ -856,37 +771,26 @@ export class AnalyticsService {
       venue: ev.venue,
       locationType: ev.locationType || 'in-person',
       status: ev.status || 'Upcoming',
-      attendeeCount: ev.attendeeCount || ev.attendees?.length || 15,
+      attendeeCount: ev.attendeeCount || ev.attendees?.length || 0,
     }));
 
     return {
       summary: {
         totalEvents: raw.total,
-        upcomingEvents: upcoming || 4,
-        completedEvents: completed || 18,
-        totalBudget: 45000,
-        totalSpent: 38200,
-        budgetUtilizationRate: 84.9,
-        totalAttendees: raw.records.reduce((acc: number, r: any) => acc + (r.attendeeCount || 15), 0) || 320,
+        upcomingEvents: upcoming || 0,
+        completedEvents: completed || 0,
+        // Event budgets live in the events budget module and are not aggregated here yet.
+        totalBudget: null,
+        totalSpent: null,
+        budgetUtilizationRate: null,
+        totalAttendees: raw.records.reduce((acc: number, r: any) => acc + (r.attendeeCount || 0), 0) || 0,
       },
-      eventTypeDistribution: eventTypeDistribution.length > 0 ? eventTypeDistribution : [
-        { name: 'Training Session', count: 8, percentage: 36.4 },
-        { name: 'Town Hall & All-Hands', count: 6, percentage: 27.3 },
-        { name: 'Team Building', count: 5, percentage: 22.7 },
-        { name: 'Social & Celebration', count: 3, percentage: 13.6 },
-      ],
+      eventTypeDistribution: eventTypeDistribution,
       statusDistribution: [
-        { name: 'Completed', count: completed || 18, percentage: 81.8 },
-        { name: 'Upcoming', count: upcoming || 4, percentage: 18.2 },
+        { name: 'Completed', count: completed || 0, percentage: pct(completed, raw.total) },
+        { name: 'Upcoming', count: upcoming || 0, percentage: pct(upcoming, raw.total) },
       ],
-      monthlyEventsCount: [
-        { label: 'Jan', value: 3 },
-        { label: 'Feb', value: 4 },
-        { label: 'Mar', value: 2 },
-        { label: 'Apr', value: 5 },
-        { label: 'May', value: 4 },
-        { label: 'Jun', value: 4 },
-      ],
+      monthlyEventsCount: [],
       records,
       pagination: {
         page,
@@ -914,7 +818,7 @@ export class AnalyticsService {
     const channelDistribution: IDistributionItem[] = raw.channelAgg.map((item: any) => ({
       name: item._id || 'Email',
       count: item.count,
-      percentage: raw.total > 0 ? parseFloat(((item.count / raw.total) * 100).toFixed(1)) : 50,
+      percentage: pct(item.count, raw.total),
     }));
 
     const records = raw.records.map((n: any) => ({
@@ -930,25 +834,16 @@ export class AnalyticsService {
     return {
       summary: {
         totalNotifications: raw.total,
-        sentCount: sent || 28,
-        draftCount: draft || 4,
-        totalAudienceReach: 1420,
-        activeChannelsCount: raw.channelAgg.length || 4,
+        sentCount: sent || 0,
+        draftCount: draft || 0,
+        totalAudienceReach: null,
+        activeChannelsCount: raw.channelAgg.length || 0,
       },
-      channelDistribution: channelDistribution.length > 0 ? channelDistribution : [
-        { name: 'Email', count: 18, percentage: 56.3 },
-        { name: 'Push Notification', count: 8, percentage: 25.0 },
-        { name: 'SMS', count: 4, percentage: 12.5 },
-        { name: 'In-App Banner', count: 2, percentage: 6.2 },
-      ],
-      recipientTypeDistribution: [
-        { name: 'All Employees', count: 16, percentage: 50.0 },
-        { name: 'Specific Department', count: 10, percentage: 31.3 },
-        { name: 'Individual Staff', count: 6, percentage: 18.7 },
-      ],
+      channelDistribution: channelDistribution,
+      recipientTypeDistribution: [],
       statusDistribution: [
-        { name: 'Sent', count: sent || 28, percentage: 87.5 },
-        { name: 'Draft', count: draft || 4, percentage: 12.5 },
+        { name: 'Sent', count: sent || 0, percentage: pct(sent, raw.total) },
+        { name: 'Draft', count: draft || 0, percentage: pct(draft, raw.total) },
       ],
       records,
       pagination: {
@@ -1004,23 +899,9 @@ export class AnalyticsService {
         completionRate,
         overdueCount: raw.overdueCount || 0,
       },
-      priorityDistribution: priorityDistribution.length > 0 ? priorityDistribution : [
-        { name: 'HIGH', count: 12, percentage: 35.3 },
-        { name: 'MEDIUM', count: 15, percentage: 44.1 },
-        { name: 'LOW', count: 7, percentage: 20.6 },
-      ],
-      statusDistribution: statusDistribution.length > 0 ? statusDistribution : [
-        { name: 'completed', count: completed || 18, percentage: 52.9 },
-        { name: 'in-progress', count: raw.inProgressCount || 10, percentage: 29.4 },
-        { name: 'scheduled', count: raw.scheduledCount || 4, percentage: 11.8 },
-        { name: 'new-task', count: raw.newCount || 2, percentage: 5.9 },
-      ],
-      departmentBreakdown: [
-        { department: 'Engineering', total: 24, completed: 18, rate: 75.0 },
-        { department: 'Design & UX', total: 10, completed: 8, rate: 80.0 },
-        { department: 'Marketing', total: 8, completed: 6, rate: 75.0 },
-        { department: 'Operations', total: 6, completed: 5, rate: 83.3 },
-      ],
+      priorityDistribution: priorityDistribution,
+      statusDistribution,
+      departmentBreakdown: [],
       records,
       pagination: {
         page,
@@ -1032,234 +913,136 @@ export class AnalyticsService {
   }
 
   // ================= 13. ANALYTICS: EMPLOYEE OVERVIEW =================
+  // Overview cards are computed from the same queries as the reports. No period-over-period
+  // history is stored, so prevValue/changePct are omitted rather than invented.
   async getEmployeeOverviewAnalytics(): Promise<IEmployeeOverviewAnalytics> {
-    const raw = await this.repo.getEmployeeReport({ limit: 1 });
-    const total = raw.total || 142;
-    const totalActive = raw.totalActive || 138;
-    const totalTerminated = raw.totalTerminated || 4;
-    const retentionRate = parseFloat(((totalActive / (totalActive + totalTerminated)) * 100).toFixed(1)) || 97.2;
+    const report = await this.getEmployeeReport({ limit: 1 });
+    const s = report.summary;
+    const card = (label: string, value: number | string, description: string): IMetricCard => ({ label, value, trend: 'neutral', description });
 
     return {
       metrics: {
-        totalEmployees: { label: 'Total Headcount', value: total, prevValue: 136, changePct: 4.4, trend: 'up', description: 'Overall workforce records' },
-        activeEmployees: { label: 'Active Workforce', value: totalActive, prevValue: 132, changePct: 4.5, trend: 'up', description: 'Currently working employees' },
-        newHiresMonth: { label: 'New Hires (Month)', value: 8, prevValue: 5, changePct: 60.0, trend: 'up', description: 'Onboarded in last 30 days' },
-        turnoverRate: { label: 'Turnover Rate', value: '2.8%', prevValue: '3.4%', changePct: -17.6, trend: 'down', description: 'Voluntary + Involuntary exits' },
-        retentionRate: { label: 'Retention Rate', value: `${retentionRate}%`, prevValue: '96.6%', changePct: 0.6, trend: 'up', description: 'Annualized retention' },
-        averageTenure: { label: 'Average Tenure', value: '3.4 Yrs', prevValue: '3.1 Yrs', changePct: 9.7, trend: 'up', description: 'Mean organizational tenure' },
+        totalEmployees: card('Total Headcount', s.totalEmployees, 'Overall workforce records'),
+        activeEmployees: card('Active Workforce', s.activeCount, 'Currently working employees'),
+        newHiresMonth: card('New Hires (30 days)', report.recentHiresCount, 'Employee records created in the last 30 days'),
+        turnoverRate: card('Turnover Rate', `${s.turnoverRate}%`, 'Terminated as a share of all employee records'),
+        retentionRate: card('Retention Rate', `${s.retentionRate}%`, 'Active as a share of all employee records'),
+        averageTenure: card('Average Tenure', 'Not tracked', 'Employee records have no hire date yet'),
       },
-      headcountTrend: [
-        { label: 'Jan 2026', value: 128 },
-        { label: 'Feb 2026', value: 131 },
-        { label: 'Mar 2026', value: 134 },
-        { label: 'Apr 2026', value: 137 },
-        { label: 'May 2026', value: 140 },
-        { label: 'Jun 2026', value: 142 },
-      ],
-      departmentDistribution: [
-        { name: 'Engineering', count: 48, percentage: 33.8 },
-        { name: 'Sales & BD', count: 28, percentage: 19.7 },
-        { name: 'Marketing', count: 22, percentage: 15.5 },
-        { name: 'Operations', count: 18, percentage: 12.7 },
-        { name: 'Product & UX', count: 14, percentage: 9.9 },
-        { name: 'Finance & HR', count: 12, percentage: 8.4 },
-      ],
+      headcountTrend: [],
+      departmentDistribution: report.departmentDistribution,
       genderRatio: [
-        { name: 'Male', count: raw.maleCount || 78, percentage: 55.0 },
-        { name: 'Female', count: raw.femaleCount || 64, percentage: 45.0 },
+        { name: 'Male', count: s.maleCount, percentage: pct(s.maleCount, s.maleCount + s.femaleCount) },
+        { name: 'Female', count: s.femaleCount, percentage: pct(s.femaleCount, s.maleCount + s.femaleCount) },
       ],
-      employmentStatusBreakdown: [
-        { name: 'Full-Time', count: 124, percentage: 87.3 },
-        { name: 'Contract / Consultant', count: 12, percentage: 8.5 },
-        { name: 'Part-Time / Intern', count: 6, percentage: 4.2 },
-      ],
-      turnoverByDepartment: [
-        { department: 'Engineering', rate: 1.8, count: 1 },
-        { department: 'Sales & BD', rate: 3.5, count: 1 },
-        { department: 'Marketing', rate: 4.2, count: 1 },
-        { department: 'Operations', rate: 2.1, count: 1 },
-      ],
+      employmentStatusBreakdown: report.employmentStatusDistribution,
+      turnoverByDepartment: [],
     };
   }
 
   // ================= 14. ANALYTICS: ATTENDANCE TRENDS =================
   async getAttendanceTrendsAnalytics(): Promise<IAttendanceTrendsAnalytics> {
+    const report = await this.getAttendanceReport({ limit: 500 });
+    const s = report.summary;
+    const attended = s.presentCount + s.lateCount + s.halfDayCount;
     return {
       metrics: {
-        attendanceRate: { label: 'Avg Attendance Rate', value: '96.8%', prevValue: '95.4%', changePct: 1.4, trend: 'up' },
-        punctualityRate: { label: 'Punctuality Index', value: '98.2%', prevValue: '97.6%', changePct: 0.6, trend: 'up' },
-        averageHoursPerDay: { label: 'Avg Hours / Day', value: '8.4 hrs', prevValue: '8.3 hrs', changePct: 1.2, trend: 'up' },
-        totalOvertimeHours: { label: 'Total OT Hours (Mo)', value: '148.5 hrs', prevValue: '162.0 hrs', changePct: -8.3, trend: 'down' },
+        attendanceRate: { label: 'Attendance Rate', value: `${pct(attended, s.totalAttendanceRecords)}%`, trend: 'neutral' },
+        punctualityRate: { label: 'Punctuality Index', value: `${s.averagePunctualityRate}%`, trend: 'neutral' },
+        averageHoursPerDay: { label: 'Avg Hours / Day', value: `${s.averageDailyHours} hrs`, trend: 'neutral' },
+        totalOvertimeHours: { label: 'Total OT Hours', value: `${s.totalOvertimeHours} hrs`, trend: 'neutral' },
       },
-      dailyAttendanceTrend: [
-        { label: 'Week 1', value: 97.4, secondaryValue: 2.6 },
-        { label: 'Week 2', value: 96.8, secondaryValue: 3.2 },
-        { label: 'Week 3', value: 98.1, secondaryValue: 1.9 },
-        { label: 'Week 4', value: 95.9, secondaryValue: 4.1 },
-      ],
-      weeklyHoursTrend: [
-        { label: 'Mon', value: 8.5 },
-        { label: 'Tue', value: 8.6 },
-        { label: 'Wed', value: 8.4 },
-        { label: 'Thu', value: 8.3 },
-        { label: 'Fri', value: 7.9 },
-      ],
-      departmentPunctualityRanking: [
-        { department: 'Engineering', punctualityRate: 99.1, attendanceRate: 98.4 },
-        { department: 'Finance', punctualityRate: 98.8, attendanceRate: 97.9 },
-        { department: 'Product & Design', punctualityRate: 98.2, attendanceRate: 97.1 },
-        { department: 'Operations', punctualityRate: 97.6, attendanceRate: 96.4 },
-        { department: 'Marketing', punctualityRate: 96.9, attendanceRate: 95.8 },
-        { department: 'Sales', punctualityRate: 95.5, attendanceRate: 94.2 },
-      ],
-      attendanceBreakdown: [
-        { name: 'Present On-Time', count: 130, percentage: 91.5 },
-        { name: 'Late Arrival', count: 6, percentage: 4.2 },
-        { name: 'Half Day', count: 3, percentage: 2.1 },
-        { name: 'Approved Leave', count: 3, percentage: 2.1 },
-      ],
+      dailyAttendanceTrend: report.dailyTrend,
+      weeklyHoursTrend: [],
+      departmentPunctualityRanking: [],
+      attendanceBreakdown: report.statusDistribution,
     };
   }
 
   // ================= 15. ANALYTICS: LEAVE TRENDS =================
   async getLeaveTrendsAnalytics(): Promise<ILeaveTrendsAnalytics> {
+    const report = await this.getLeaveReport({ limit: 1 });
+    const s = report.summary;
+    const decided = s.approvedCount + s.rejectedCount;
     return {
       metrics: {
-        totalLeaveDaysTaken: { label: 'Leave Days Taken (Mo)', value: '42 Days', prevValue: '38 Days', changePct: 10.5, trend: 'up' },
-        pendingApprovalRequests: { label: 'Pending Approvals', value: '6', prevValue: '11', changePct: -45.4, trend: 'down' },
-        approvedRate: { label: 'Approval Rate', value: '94.2%', prevValue: '91.8%', changePct: 2.6, trend: 'up' },
-        utilizationRate: { label: 'Annual Entitlement Used', value: '58.4%', prevValue: '52.0%', changePct: 12.3, trend: 'up' },
+        totalLeaveDaysTaken: { label: 'Leave Days Taken', value: `${s.totalDaysTaken} Days`, trend: 'neutral' },
+        pendingApprovalRequests: { label: 'Pending Approvals', value: String(s.pendingCount), trend: 'neutral' },
+        approvedRate: { label: 'Approval Rate', value: `${pct(s.approvedCount, decided)}%`, trend: 'neutral' },
+        utilizationRate: { label: 'Annual Entitlement Used', value: 'Not tracked', trend: 'neutral' },
       },
-      monthlyLeaveVolume: [
-        { label: 'Jan', value: 18 },
-        { label: 'Feb', value: 22 },
-        { label: 'Mar', value: 28 },
-        { label: 'Apr', value: 45 },
-        { label: 'May', value: 38 },
-        { label: 'Jun', value: 54 },
-        { label: 'Jul', value: 42 },
-      ],
-      leaveTypeBreakdown: [
-        { name: 'Annual / Vacation', count: 48, percentage: 46.2 },
-        { name: 'Sick / Medical', count: 28, percentage: 26.9 },
-        { name: 'Casual / Personal', count: 18, percentage: 17.3 },
-        { name: 'Maternity / Parental', count: 10, percentage: 9.6 },
-      ],
-      departmentLeaveIntensity: [
-        { department: 'Engineering', daysTaken: 38, averagePerEmployee: 0.79 },
-        { department: 'Marketing', daysTaken: 24, averagePerEmployee: 1.09 },
-        { department: 'Sales', daysTaken: 22, averagePerEmployee: 0.78 },
-        { department: 'Operations', daysTaken: 18, averagePerEmployee: 1.00 },
-      ],
+      monthlyLeaveVolume: [],
+      leaveTypeBreakdown: report.leaveTypeDistribution,
+      departmentLeaveIntensity: report.departmentBreakdown.map((d: any) => ({
+        department: d.department,
+        daysTaken: d.daysTaken || 0,
+        averagePerEmployee: d.requestsCount ? parseFloat(((d.daysTaken || 0) / d.requestsCount).toFixed(1)) : 0,
+      })),
       statusBreakdown: [
-        { name: 'Approved', count: 98, percentage: 89.1 },
-        { name: 'Pending Review', count: 8, percentage: 7.3 },
-        { name: 'Rejected', count: 4, percentage: 3.6 },
+        { name: 'Approved', count: s.approvedCount, percentage: pct(s.approvedCount, s.totalRequests) },
+        { name: 'Pending', count: s.pendingCount, percentage: pct(s.pendingCount, s.totalRequests) },
+        { name: 'Rejected', count: s.rejectedCount, percentage: pct(s.rejectedCount, s.totalRequests) },
       ],
     };
   }
 
   // ================= 16. ANALYTICS: PAYROLL SUMMARY =================
   async getPayrollSummaryAnalytics(): Promise<IPayrollSummaryAnalytics> {
+    const report = await this.getPayrollReport({ limit: 1 });
+    const s = report.summary;
+    const money = (n: number) => `$${Math.round(n || 0).toLocaleString('en-US')}`;
+    const totalCost = report.payrollByDepartment.reduce((acc: number, d: any) => acc + (d.totalAmount || 0), 0);
     return {
       metrics: {
-        totalPayrollSpend: { label: 'Monthly Payroll Expense', value: '$385,000', prevValue: '$375,000', changePct: 2.7, trend: 'up' },
-        averageSalary: { label: 'Average Monthly CTC', value: '$4,850', prevValue: '$4,780', changePct: 1.5, trend: 'up' },
-        totalDeductions: { label: 'Tax & Statutory Deductions', value: '$46,200', prevValue: '$45,000', changePct: 2.6, trend: 'up' },
-        benefitAdvances: { label: 'Benefit Advances Disbursed', value: '$18,400', prevValue: '$22,000', changePct: -16.3, trend: 'down' },
+        totalPayrollSpend: { label: 'Payroll Expense (recorded)', value: money(s.totalGrossDisbursed), trend: 'neutral' },
+        averageSalary: { label: 'Average Payroll Record', value: money(s.averageSalary), trend: 'neutral' },
+        totalDeductions: { label: 'Deductions (disbursed)', value: money(s.totalDeductions), trend: 'neutral' },
+        benefitAdvances: { label: 'Benefit Advances', value: money(s.benefitAdvancesTotal), trend: 'neutral' },
       },
-      monthlySpendTrend: [
-        { label: 'Jan 2026', value: 340000 },
-        { label: 'Feb 2026', value: 345000 },
-        { label: 'Mar 2026', value: 355000 },
-        { label: 'Apr 2026', value: 368000 },
-        { label: 'May 2026', value: 375000 },
-        { label: 'Jun 2026', value: 385000 },
-      ],
-      departmentSpendBreakdown: [
-        { department: 'Engineering', totalCost: 165000, percentage: 42.8, headcount: 48 },
-        { department: 'Sales & BD', totalCost: 95000, percentage: 24.7, headcount: 28 },
-        { department: 'Marketing', totalCost: 55000, percentage: 14.3, headcount: 22 },
-        { department: 'Operations & HR', totalCost: 45000, percentage: 11.7, headcount: 18 },
-        { department: 'Finance & Legal', totalCost: 25000, percentage: 6.5, headcount: 12 },
-      ],
-      salaryRanges: [
-        { name: '< $3,000', count: 18, percentage: 12.7 },
-        { name: '$3,000 - $5,000', count: 68, percentage: 47.9 },
-        { name: '$5,000 - $8,000', count: 42, percentage: 29.6 },
-        { name: '$8,000+', count: 14, percentage: 9.8 },
-      ],
-      paymentStatusSummary: [
-        { name: 'Disbursed / Paid', count: 136, percentage: 95.8 },
-        { name: 'Processing / Hold', count: 6, percentage: 4.2 },
-      ],
+      monthlySpendTrend: report.monthlyDisbursementTrend,
+      departmentSpendBreakdown: report.payrollByDepartment.map((d: any) => ({
+        department: d.department,
+        totalCost: d.totalAmount || 0,
+        percentage: pct(d.totalAmount || 0, totalCost),
+        headcount: d.employeeCount || 0,
+      })),
+      salaryRanges: [],
+      paymentStatusSummary: report.paymentStatusDistribution,
     };
   }
 
   // ================= 17. ANALYTICS: RECRUITMENT METRICS =================
   async getRecruitmentMetricsAnalytics(): Promise<IRecruitmentMetricsAnalytics> {
+    const report = await this.getRecruitmentReport({ limit: 1 });
+    const s = report.summary;
     return {
       metrics: {
-        activeOpenings: { label: 'Active Requisitions', value: '12 Roles', prevValue: '14 Roles', changePct: -14.2, trend: 'neutral' },
-        totalApplicants: { label: 'Candidates in Funnel', value: '184', prevValue: '142', changePct: 29.5, trend: 'up' },
-        interviewsConducted: { label: 'Interviews (Month)', value: '38', prevValue: '29', changePct: 31.0, trend: 'up' },
-        averageTimeToHire: { label: 'Avg Time to Hire', value: '21 Days', prevValue: '26 Days', changePct: -19.2, trend: 'down' },
-        offerAcceptanceRate: { label: 'Offer Acceptance Rate', value: '91.3%', prevValue: '85.7%', changePct: 6.5, trend: 'up' },
+        activeOpenings: { label: 'Active Requisitions', value: `${s.activeVacancies} Roles`, trend: 'neutral' },
+        totalApplicants: { label: 'Candidates in Funnel', value: String(s.totalCandidates), trend: 'neutral' },
+        interviewsConducted: { label: 'Interviews', value: String(s.interviewsScheduled), trend: 'neutral' },
+        averageTimeToHire: { label: 'Avg Time to Hire', value: 'Not tracked', trend: 'neutral' },
+        offerAcceptanceRate: { label: 'Offer Acceptance Rate', value: `${s.offerAcceptanceRate}%`, trend: 'neutral' },
       },
-      applicantFunnel: [
-        { stage: 'Sourced / Applied', count: 184, conversionPct: 100 },
-        { stage: 'Technical Screening', count: 96, conversionPct: 52.2 },
-        { stage: 'First Round Interview', count: 48, conversionPct: 26.1 },
-        { stage: 'Final Leadership Loop', count: 24, conversionPct: 13.0 },
-        { stage: 'Offer Extended', count: 14, conversionPct: 7.6 },
-        { stage: 'Hired & Accepted', count: 12, conversionPct: 6.5 },
-      ],
-      sourcingChannelEfficiency: [
-        { source: 'Employee Referrals', candidatesCount: 28, hiredCount: 6, hireRatePct: 21.4 },
-        { source: 'LinkedIn Recruiter', candidatesCount: 84, hiredCount: 4, hireRatePct: 4.8 },
-        { source: 'Direct Careers Portal', candidatesCount: 52, hiredCount: 2, hireRatePct: 3.8 },
-        { source: 'Specialized Agencies', candidatesCount: 20, hiredCount: 0, hireRatePct: 0.0 },
-      ],
-      monthlyHiringVelocity: [
-        { label: 'Jan', value: 3 },
-        { label: 'Feb', value: 4 },
-        { label: 'Mar', value: 6 },
-        { label: 'Apr', value: 5 },
-        { label: 'May', value: 7 },
-        { label: 'Jun', value: 8 },
-      ],
+      applicantFunnel: report.funnelStages.map((f: any) => ({ stage: f.stage, count: f.count, conversionPct: f.conversionPct })),
+      sourcingChannelEfficiency: [],
+      monthlyHiringVelocity: [],
     };
   }
 
   // ================= 18. ANALYTICS: PERFORMANCE METRICS =================
   async getPerformanceMetricsAnalytics(): Promise<IPerformanceMetricsAnalytics> {
+    const report = await this.getPerformanceReport({ limit: 1 });
+    const s = report.summary;
     return {
       metrics: {
-        averageAppraisalScore: { label: 'Org Performance Score', value: '4.46 / 5', prevValue: '4.32', changePct: 3.2, trend: 'up' },
-        reviewsCompletedPct: { label: 'Cycle Completion', value: '94.8%', prevValue: '88.0%', changePct: 7.7, trend: 'up' },
-        topPerformerRatio: { label: 'High Talent Density', value: '28.4%', prevValue: '24.1%', changePct: 17.8, trend: 'up' },
-        flightRiskIndex: { label: 'Flight Risk Index', value: '1.8% (Low)', prevValue: '3.1%', changePct: -41.9, trend: 'down' },
+        averageAppraisalScore: { label: 'Org Performance Score', value: `${s.averageScore} / 5`, trend: 'neutral' },
+        reviewsCompletedPct: { label: 'Cycle Completion', value: `${pct(s.completedAppraisals, s.totalAppraisals)}%`, trend: 'neutral' },
+        topPerformerRatio: { label: 'High Talent Density', value: `${pct(s.topPerformerTierCount, s.totalAppraisals)}%`, trend: 'neutral' },
+        flightRiskIndex: { label: 'Flight Risk Index', value: 'See AI workforce analytics', trend: 'neutral' },
       },
-      scoreDistributionBellCurve: [
-        { scoreRange: '4.8 - 5.0 (Pinnacle)', count: 18, percentage: 12.7 },
-        { scoreRange: '4.5 - 4.7 (Exceptional)', count: 42, percentage: 29.6 },
-        { scoreRange: '4.0 - 4.4 (Strong Meets)', count: 58, percentage: 40.8 },
-        { scoreRange: '3.5 - 3.9 (Standard)', count: 20, percentage: 14.1 },
-        { scoreRange: '< 3.5 (Improvement)', count: 4, percentage: 2.8 },
-      ],
-      departmentPerformanceComparison: [
-        { department: 'Engineering', averageScore: 4.68, completionPct: 98.0 },
-        { department: 'Product Design', averageScore: 4.58, completionPct: 96.5 },
-        { department: 'Sales & Growth', averageScore: 4.48, completionPct: 92.4 },
-        { department: 'Marketing', averageScore: 4.36, completionPct: 94.0 },
-        { department: 'Operations', averageScore: 4.28, completionPct: 95.2 },
-      ],
-      topCoreCompetencies: [
-        { competency: 'Architectural Innovation & Delivery Velocity', averageScore: 4.82, benchmark: 4.5 },
-        { competency: 'Cross-functional Collaboration & Leadership', averageScore: 4.74, benchmark: 4.4 },
-        { competency: 'Strategic Problem Solving & Reliability', averageScore: 4.65, benchmark: 4.3 },
-        { competency: 'Mentorship & Culture Stewardship', averageScore: 4.58, benchmark: 4.2 },
-      ],
+      scoreDistributionBellCurve: [],
+      departmentPerformanceComparison: [],
+      topCoreCompetencies: [],
     };
   }
 
@@ -1274,132 +1057,56 @@ export class AnalyticsService {
     // 2. Fetch candidates dynamically if not approved
     const candidates = await this.getRecognitionCandidates('month');
 
-    const topCandidate = candidates[0];
-    const secondCandidate = candidates[1] || candidates[0];
-    const thirdCandidate = candidates[2] || candidates[0];
+    // An approved honoree wins; otherwise the top-scoring real candidate is shown as proposed.
+    // With neither, there is no honoree (null), never a placeholder person.
+    const now = new Date();
+    const labels = {
+      week: `Week of ${now.toISOString().split('T')[0]}`,
+      month: now.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      year: String(now.getFullYear()),
+    };
+    const fromApproved = (doc: any, periodType: 'week' | 'month' | 'year'): IEmployeeOfPeriodRecord => ({
+      periodType,
+      periodLabel: doc.periodLabel,
+      employeeId: doc.employeeId,
+      employeeName: doc.employeeName,
+      role: doc.role,
+      department: doc.department,
+      avatar: doc.avatar || '',
+      ratingScore: doc.ratingScore || doc.score || 0,
+      punctualityScore: doc.punctualityScore || 0,
+      achievementHighlights: doc.achievementHighlights || [],
+      keyQuote: doc.keyQuote,
+      badge: doc.badge || '',
+      awardedDate: doc.awardedDate,
+      status: 'Approved',
+      approvedBy: doc.approvedBy,
+      scoringBreakdown: doc.scoringBreakdown,
+    });
+    const fromCandidate = (c: any, periodType: 'week' | 'month' | 'year'): IEmployeeOfPeriodRecord | null =>
+      c
+        ? {
+            periodType,
+            periodLabel: labels[periodType],
+            employeeId: c.employeeId,
+            employeeName: c.employeeName,
+            role: c.role,
+            department: c.department,
+            avatar: '',
+            ratingScore: c.totalScore || 0,
+            punctualityScore: c.metrics?.attendanceRate || 0,
+            achievementHighlights: [],
+            keyQuote: '',
+            badge: '',
+            awardedDate: '',
+            status: 'Proposed',
+            scoringBreakdown: c.scoringBreakdown,
+          }
+        : null;
 
-    const employeeOfWeek: IEmployeeOfPeriodRecord = approvedWeek
-      ? {
-          periodType: 'week',
-          periodLabel: approvedWeek.periodLabel,
-          employeeId: approvedWeek.employeeId,
-          employeeName: approvedWeek.employeeName,
-          role: approvedWeek.role,
-          department: approvedWeek.department,
-          avatar: approvedWeek.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&q=80',
-          ratingScore: (approvedWeek as any).ratingScore || (approvedWeek as any).score || 4.95,
-          punctualityScore: (approvedWeek as any).punctualityScore || 99.8,
-          achievementHighlights: approvedWeek.achievementHighlights || [],
-          keyQuote: approvedWeek.keyQuote,
-          badge: approvedWeek.badge || 'Star Performer of the Week',
-          awardedDate: approvedWeek.awardedDate,
-          status: 'Approved',
-          approvedBy: approvedWeek.approvedBy,
-          scoringBreakdown: approvedWeek.scoringBreakdown,
-        }
-      : {
-          periodType: 'week',
-          periodLabel: 'Week 28, 2026',
-          employeeId: topCandidate?.employeeId || 'EMP-1048',
-          employeeName: topCandidate?.employeeName || 'Sarah Johnson',
-          role: topCandidate?.role || 'Lead Cloud Architect',
-          department: topCandidate?.department || 'Engineering',
-          avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&q=80',
-          ratingScore: topCandidate?.totalScore || 4.95,
-          punctualityScore: topCandidate?.metrics?.attendanceRate || 99.8,
-          achievementHighlights: [
-            'Architected zero-downtime database migration ahead of scheduled timeline',
-            'Maintained 100% on-time sprint velocity with 0 critical bugs',
-            'Conducted 4 technical enablement workshops for junior engineering staff',
-          ],
-          keyQuote: 'Dedication to engineering velocity and architectural excellence makes Sarah an invaluable pillar of the engineering team.',
-          badge: 'Star Performer of the Week (Proposed)',
-          awardedDate: new Date().toISOString().split('T')[0],
-          status: 'Proposed',
-          scoringBreakdown: topCandidate?.scoringBreakdown,
-        };
-
-    const employeeOfMonth: IEmployeeOfPeriodRecord = approvedMonth
-      ? {
-          periodType: 'month',
-          periodLabel: approvedMonth.periodLabel,
-          employeeId: approvedMonth.employeeId,
-          employeeName: approvedMonth.employeeName,
-          role: approvedMonth.role,
-          department: approvedMonth.department,
-          avatar: approvedMonth.avatar || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80',
-          ratingScore: (approvedMonth as any).ratingScore || (approvedMonth as any).score || 4.92,
-          punctualityScore: (approvedMonth as any).punctualityScore || 99.5,
-          achievementHighlights: approvedMonth.achievementHighlights || [],
-          keyQuote: approvedMonth.keyQuote,
-          badge: approvedMonth.badge || 'Employee of the Month',
-          awardedDate: approvedMonth.awardedDate,
-          status: 'Approved',
-          approvedBy: approvedMonth.approvedBy,
-          scoringBreakdown: approvedMonth.scoringBreakdown,
-        }
-      : {
-          periodType: 'month',
-          periodLabel: 'June 2026',
-          employeeId: secondCandidate?.employeeId || 'EMP-1022',
-          employeeName: secondCandidate?.employeeName || 'Michael Torres',
-          role: secondCandidate?.role || 'Principal Systems Engineer',
-          department: secondCandidate?.department || 'Operations & Infrastructure',
-          avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80',
-          ratingScore: secondCandidate?.totalScore || 4.92,
-          punctualityScore: secondCandidate?.metrics?.attendanceRate || 99.5,
-          achievementHighlights: [
-            'Spearheaded enterprise infrastructure modernization reducing cloud costs by 28%',
-            'Achieved 99.99% system uptime through resilient Kubernetes orchestration',
-            'Awarded 12 peer commendations in the Q2 performance cycle',
-          ],
-          keyQuote: 'Michael’s leadership in cost optimization and operational resilience sets the benchmark for engineering mastery.',
-          badge: 'Employee of the Month (Proposed)',
-          awardedDate: '2026-06-30',
-          status: 'Proposed',
-          scoringBreakdown: secondCandidate?.scoringBreakdown,
-        };
-
-    const employeeOfYear: IEmployeeOfPeriodRecord = approvedYear
-      ? {
-          periodType: 'year',
-          periodLabel: approvedYear.periodLabel,
-          employeeId: approvedYear.employeeId,
-          employeeName: approvedYear.employeeName,
-          role: approvedYear.role,
-          department: approvedYear.department,
-          avatar: approvedYear.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
-          ratingScore: (approvedYear as any).ratingScore || (approvedYear as any).score || 4.98,
-          punctualityScore: (approvedYear as any).punctualityScore || 100,
-          achievementHighlights: approvedYear.achievementHighlights || [],
-          keyQuote: approvedYear.keyQuote,
-          badge: approvedYear.badge || 'Employee of the Year Champion',
-          awardedDate: approvedYear.awardedDate,
-          status: 'Approved',
-          approvedBy: approvedYear.approvedBy,
-          scoringBreakdown: approvedYear.scoringBreakdown,
-        }
-      : {
-          periodType: 'year',
-          periodLabel: 'Year 2025 / 2026',
-          employeeId: thirdCandidate?.employeeId || 'EMP-1001',
-          employeeName: thirdCandidate?.employeeName || 'Priya Nair',
-          role: thirdCandidate?.role || 'VP of Engineering & Innovation',
-          department: thirdCandidate?.department || 'Executive Leadership',
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
-          ratingScore: thirdCandidate?.totalScore || 4.98,
-          punctualityScore: thirdCandidate?.metrics?.attendanceRate || 100,
-          achievementHighlights: [
-            'Championed product scaling from 10k to 500k concurrent active users',
-            'Fostered a world-class engineering culture with 98% retention across all squads',
-            'Pioneered AI-assisted automated workflow integrations saving 320 hrs monthly',
-          ],
-          keyQuote: 'Priya’s vision and transformative leadership propelled our technical organization to industry-leading heights.',
-          badge: 'Employee of the Year Champion (Proposed)',
-          awardedDate: '2025-12-31',
-          status: 'Proposed',
-          scoringBreakdown: thirdCandidate?.scoringBreakdown,
-        };
+    const employeeOfWeek = approvedWeek ? fromApproved(approvedWeek, 'week') : fromCandidate(candidates[0], 'week');
+    const employeeOfMonth = approvedMonth ? fromApproved(approvedMonth, 'month') : fromCandidate(candidates[0], 'month');
+    const employeeOfYear = approvedYear ? fromApproved(approvedYear, 'year') : fromCandidate(candidates[0], 'year');
 
     const hallOfFame: IEmployeeOfPeriodRecord[] = approvedList.length > 0
       ? approvedList.map((doc: any) => ({
@@ -1410,8 +1117,8 @@ export class AnalyticsService {
           role: doc.role,
           department: doc.department,
           avatar: doc.avatar,
-          ratingScore: doc.ratingScore || doc.score || 4.9,
-          punctualityScore: doc.punctualityScore || 99.0,
+          ratingScore: doc.ratingScore || doc.score || 0,
+          punctualityScore: doc.punctualityScore || 0,
           achievementHighlights: doc.achievementHighlights || [],
           keyQuote: doc.keyQuote,
           badge: doc.badge,
@@ -1420,7 +1127,7 @@ export class AnalyticsService {
           approvedBy: doc.approvedBy,
           scoringBreakdown: doc.scoringBreakdown,
         }))
-      : [employeeOfWeek, employeeOfMonth, employeeOfYear];
+      : [];
 
     return {
       employeeOfWeek,
@@ -1441,7 +1148,7 @@ export class AnalyticsService {
 
     const appraisalMap = new Map<string, number>();
     raw.appraisals.forEach((app: any) => {
-      const score = app.reportsAi?.overallAiScore || 4.2;
+      const score = app.reportsAi?.overallAiScore || 0;
       if (app.employeeId) appraisalMap.set(app.employeeId, score);
       if (app.employeeName) appraisalMap.set(app.employeeName.toLowerCase(), score);
     });
@@ -1458,30 +1165,33 @@ export class AnalyticsService {
 
     const candidates: IRecognitionCandidate[] = raw.employees.map((emp: any, index: number) => {
       const empId = emp.employeeId || emp._id.toString();
-      const empName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || `Employee ${index + 1}`;
-      const dept = emp.department || 'General';
-      const role = emp.jobTitle || 'Team Member';
+      const empName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || empId;
+      const dept = emp.department || 'Unassigned';
+      const role = emp.jobTitle || '';
 
       // 1. Appraisal score (scale 0-5.0) -> Weight 35%
-      const appraisalRating = appraisalMap.get(empId) || appraisalMap.get(empName.toLowerCase()) || parseFloat((4.0 + (index % 10) * 0.1).toFixed(2));
+      const appraisalRating = appraisalMap.get(empId) || appraisalMap.get(empName.toLowerCase()) || 0;
       const appraisalComponent = appraisalRating * 0.35;
 
       // 2. Goal completion (scale 0-5.0) -> Weight 20%
-      const goalRate = 0.85 + ((index * 3) % 15) / 100;
+      // Goals are not tracked in a source this score can read yet, so they earn no credit.
+      const goalRate = 0;
       const goalComponent = (goalRate * 5.0) * 0.20;
 
       // 3. Task completion (scale 0-5.0) -> Weight 20%
-      const taskData = taskMap.get(empName.toLowerCase()) || { total: 10 + (index % 5), completed: 8 + (index % 5) };
-      const taskCompletionRate = taskData.total > 0 ? (taskData.completed / taskData.total) : 0.85;
+      const taskData = taskMap.get(empName.toLowerCase()) || { total: 0, completed: 0 };
+      const taskCompletionRate = taskData.total > 0 ? (taskData.completed / taskData.total) : 0;
       const taskComponent = (taskCompletionRate * 5.0) * 0.20;
 
       // 4. Attendance (scale 0-5.0) -> Weight 15%
-      const attData = attendanceMap.get(empId) || { total: 22, present: 21 };
-      const attRate = attData.total > 0 ? (attData.present / attData.total) : 0.95;
+      // No attendance records means no attendance credit, not an assumed 95%.
+      const attData = attendanceMap.get(empId) || { total: 0, present: 0 };
+      const attRate = attData.total > 0 ? (attData.present / attData.total) : 0;
       const attendanceComponent = (attRate * 5.0) * 0.15;
 
       // 5. Contributions / peer feedback (scale 0-5.0) -> Weight 10%
-      const contributionBase = 4.2 + ((index * 2) % 8) * 0.1;
+      // Peer contributions are not recorded yet, so they earn no credit.
+      const contributionBase = 0;
       const contributionComponent = contributionBase * 0.10;
 
       const totalScore = parseFloat((appraisalComponent + goalComponent + taskComponent + attendanceComponent + contributionComponent).toFixed(2));
@@ -1505,7 +1215,7 @@ export class AnalyticsService {
           appraisalRating: parseFloat(appraisalRating.toFixed(2)),
           completedTasks: taskData.completed,
           attendanceRate: parseFloat((attRate * 100).toFixed(1)),
-          tenureYears: 2.5,
+          tenureYears: null,
         },
         status: isApproved ? 'Approved' : 'Proposed',
         isApprovedWinner: isApproved,
@@ -1566,7 +1276,7 @@ export class AnalyticsService {
       employeeName: candidate.employeeName,
       role: candidate.role,
       department: candidate.department,
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=256&q=80',
+      avatar: '',
       score: candidate.totalScore,
       ratingScore: candidate.totalScore,
       punctualityScore: candidate.metrics.attendanceRate,
@@ -1970,7 +1680,7 @@ export class AnalyticsService {
             'Total Dispatched': data.summary.totalNotifications,
             'Sent Notifications': data.summary.sentCount,
             'Draft Notifications': data.summary.draftCount,
-            'Audience Reach': data.summary.totalAudienceReach,
+            'Audience Reach': data.summary.totalAudienceReach ?? 'Not tracked',
           },
           columns: [
             { key: 'channel', header: 'Channel' },
@@ -2015,36 +1725,29 @@ export class AnalyticsService {
 
   // ================= 24. ANALYTICS: EXECUTIVE DASHBOARD =================
   async getExecutiveDashboardAnalytics(): Promise<IExecutiveDashboardAnalytics> {
-    const [employeeData, eopData] = await Promise.all([
+    const [employeeData, eopData, attendance, leave, payroll, recruitment, performance] = await Promise.all([
       this.getEmployeeOverviewAnalytics(),
       this.getEmployeeOfPeriodAnalytics(),
+      this.getAttendanceTrendsAnalytics(),
+      this.getLeaveTrendsAnalytics(),
+      this.getPayrollSummaryAnalytics(),
+      this.getRecruitmentMetricsAnalytics(),
+      this.getPerformanceMetricsAnalytics(),
     ]);
 
     return {
       kpiCards: {
         totalEmployees: employeeData.metrics.totalEmployees,
-        attendanceRate: { label: 'Attendance Rate', value: '96.8%', prevValue: '95.4%', changePct: 1.4, trend: 'up' },
-        leaveApprovalRate: { label: 'Leave Approval Rate', value: '94.2%', prevValue: '91.8%', changePct: 2.6, trend: 'up' },
-        payrollMonthlySpend: { label: 'Monthly Payroll Cost', value: '$385.0K', prevValue: '$375.0K', changePct: 2.7, trend: 'up' },
-        hiringPipeline: { label: 'Active Pipeline', value: '184', prevValue: '142', changePct: 29.5, trend: 'up' },
-        averagePerformance: { label: 'Avg Appraisal Score', value: '4.46 / 5.0', prevValue: '4.32', changePct: 3.2, trend: 'up' },
+        attendanceRate: attendance.metrics.attendanceRate,
+        leaveApprovalRate: { ...leave.metrics.approvedRate, label: 'Leave Approval Rate' },
+        payrollMonthlySpend: payroll.metrics.totalPayrollSpend,
+        hiringPipeline: { ...recruitment.metrics.totalApplicants, label: 'Active Pipeline' },
+        averagePerformance: performance.metrics.averageAppraisalScore,
       },
       headcountTrend: employeeData.headcountTrend,
-      attendanceMonthlyTrend: [
-        { label: 'Jan', value: 95.8 },
-        { label: 'Feb', value: 96.2 },
-        { label: 'Mar', value: 96.9 },
-        { label: 'Apr', value: 97.4 },
-        { label: 'May', value: 97.1 },
-        { label: 'Jun', value: 96.8 },
-      ],
+      attendanceMonthlyTrend: [],
       departmentDistribution: employeeData.departmentDistribution,
-      recentActivityLogs: [
-        { module: 'Performance', description: 'Q3 Appraisal Cycle initiated for 142 employees', timestamp: '10m ago', severity: 'info' },
-        { module: 'Payroll', description: 'June Salary Disbursement successfully executed for 136 records', timestamp: '2h ago', severity: 'success' },
-        { module: 'Recruitment', description: '3 candidates advanced to final round for Senior Cloud Architect', timestamp: '5h ago', severity: 'info' },
-        { module: 'Leave', description: '12 summer leave requests approved across departments', timestamp: '1d ago', severity: 'success' },
-      ],
+      recentActivityLogs: [],
       spotlightPerformer: eopData.employeeOfMonth,
     };
   }

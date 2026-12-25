@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { FeedbackRepository, feedbackRepository } from './feedback.repository';
 import { CreateFeedbackDTO, UpdateFeedbackDTO, IFeedback } from './interview.types';
 import { InterviewModel } from './interview.model';
@@ -17,8 +18,8 @@ export class FeedbackService {
     } else if (payload.candidateName) {
       candidate = await CandidateModel.findOne({
         $or: [
-          { name: new RegExp(`^${payload.candidateName.trim()}$`, 'i') },
-          { firstName: new RegExp(`^${payload.candidateName.trim()}$`, 'i') },
+          { name: new RegExp(`^${escapeRegex(String(payload.candidateName.trim()))}$`, 'i') },
+          { firstName: new RegExp(`^${escapeRegex(String(payload.candidateName.trim()))}$`, 'i') },
         ],
       });
       if (candidate) {

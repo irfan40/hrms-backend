@@ -310,7 +310,7 @@ describe('Miscellaneous Requests API Tests (/api/v1/support/miscellaneous & /api
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe('Processed');
-      expect(res.body.data.processedBy).toBe('Facilities Desk');
+      expect(res.body.data.processedBy).toBe('Test Admin') // recorded from the session, not the request body;
       expect(res.body.data.processedAt).toBeDefined();
     });
 

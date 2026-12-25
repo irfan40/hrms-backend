@@ -1,3 +1,4 @@
+import { uniqueRef } from '../../../common/utils/uniqueRef';
 import { benefitAdvanceRepository, BenefitAdvanceRepository } from './benefitAdvance.repository';
 import {
   IBenefitAdvanceDocument,
@@ -27,7 +28,7 @@ export class BenefitAdvanceService {
   }
 
   async create(data: CreateBenefitAdvanceDTO): Promise<IBenefitAdvanceDocument> {
-    const advanceId = `BA-${Math.floor(100 + Math.random() * 900)}`;
+    const advanceId = uniqueRef('BA');
     const dateRequested = new Date().toISOString().split('T')[0];
 
     const initialHistory = [

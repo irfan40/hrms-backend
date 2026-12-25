@@ -1,4 +1,4 @@
-import { FilterQuery, Types } from 'mongoose';
+import { QueryFilter, Types } from 'mongoose';
 import {
   FinancialIncentiveModel,
   EmployeeDevelopmentModel,
@@ -22,7 +22,7 @@ export const financialIncentiveRepo = {
     return FinancialIncentiveModel.findOne({ employeeId }).lean();
   },
 
-  async findAll(filters: FilterQuery<IFinancialIncentive> = {}, page = 1, limit = 20) {
+  async findAll(filters: QueryFilter<IFinancialIncentive> = {}, page = 1, limit = 20) {
     const skip = (page - 1) * limit;
     const [items, total] = await Promise.all([
       FinancialIncentiveModel.find(filters).skip(skip).limit(limit).sort({ createdAt: -1 }).lean(),
@@ -235,7 +235,7 @@ export const employeeDevelopmentRepo = {
     return EmployeeDevelopmentModel.findOne({ employeeId }).lean();
   },
 
-  async findAll(filters: FilterQuery<IEmployeeDevelopment> = {}, page = 1, limit = 20) {
+  async findAll(filters: QueryFilter<IEmployeeDevelopment> = {}, page = 1, limit = 20) {
     const skip = (page - 1) * limit;
     const [items, total] = await Promise.all([
       EmployeeDevelopmentModel.find(filters).skip(skip).limit(limit).sort({ createdAt: -1 }).lean(),
@@ -442,7 +442,7 @@ export const healthWellnessRepo = {
     return HealthWellnessModel.findOne({ employeeId }).lean();
   },
 
-  async findAll(filters: FilterQuery<IHealthWellness> = {}, page = 1, limit = 20) {
+  async findAll(filters: QueryFilter<IHealthWellness> = {}, page = 1, limit = 20) {
     const skip = (page - 1) * limit;
     const [items, total] = await Promise.all([
       HealthWellnessModel.find(filters).skip(skip).limit(limit).sort({ createdAt: -1 }).lean(),
@@ -602,7 +602,7 @@ export const workplaceLifeBalanceRepo = {
     return WorkplaceLifeBalanceModel.findOne({ employeeId }).lean();
   },
 
-  async findAll(filters: FilterQuery<IWorkplaceLifeBalance> = {}, page = 1, limit = 20) {
+  async findAll(filters: QueryFilter<IWorkplaceLifeBalance> = {}, page = 1, limit = 20) {
     const skip = (page - 1) * limit;
     const [items, total] = await Promise.all([
       WorkplaceLifeBalanceModel.find(filters).skip(skip).limit(limit).sort({ createdAt: -1 }).lean(),

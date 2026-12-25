@@ -3,6 +3,7 @@ import { IPayrollRecordDocument, PayrollRecordQueryParams, PayrollReportsSummary
 import { EmployeeModel } from '../../employee/employee.model';
 import { PayGradeModel } from '../payGrade/payGrade.model';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class PayrollRecordRepository {
   async create(data: Partial<IPayrollRecordDocument>): Promise<IPayrollRecordDocument> {
@@ -15,7 +16,7 @@ export class PayrollRecordRepository {
   }
 
   async update(id: string, data: Partial<IPayrollRecordDocument>): Promise<IPayrollRecordDocument | null> {
-    return PayrollRecordModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return PayrollRecordModel.findByIdAndUpdate<IPayrollRecordDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<IPayrollRecordDocument | null> {
@@ -210,8 +211,8 @@ export class PayrollRecordRepository {
         isTerminated: emp.isTerminated,
         payrollEligible: !emp.isTerminated,
         salaryStatus: record?.status || 'Pending',
-        basicSalary: record?.basicSalary || 3500,
-        netSalary: record?.netSalary || 3200,
+        basicSalary: record?.basicSalary ?? 0,
+        netSalary: record?.netSalary ?? 0,
       };
     });
 
@@ -226,6 +227,7 @@ export class PayrollRecordRepository {
   }
 
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await PayrollRecordModel.countDocuments();
     if (count > 0) return;
 

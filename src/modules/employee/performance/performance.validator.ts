@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -18,7 +19,7 @@ export const createReviewSchema = z.object({
   feedback: z.string().optional().default(''),
 });
 
-export const updateReviewSchema = createReviewSchema.partial();
+export const updateReviewSchema = partialUpdate(createReviewSchema);
 
 export const createTrackerSchema = z.object({
   trackerName: z.string().min(1, 'Tracker name is required'),

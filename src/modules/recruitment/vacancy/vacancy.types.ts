@@ -1,4 +1,4 @@
-export type VacancyStatus = 'Available' | 'Active' | 'Closed' | 'Draft';
+export type VacancyStatus = 'Available' | 'Active' | 'Open' | 'Closed' | 'Draft' | 'Paused';
 
 export interface IVacancy {
   id?: string;

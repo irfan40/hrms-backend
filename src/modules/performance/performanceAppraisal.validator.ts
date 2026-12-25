@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 export const createAppraisalSchema = z.object({
   employeeName: z.string().min(1, 'Employee name is required'),
@@ -13,7 +14,7 @@ export const createAppraisalSchema = z.object({
     .default('Manager Review Pending'),
 });
 
-export const updateAppraisalSchema = createAppraisalSchema.partial().extend({
+export const updateAppraisalSchema = partialUpdate(createAppraisalSchema).extend({
   status: z
     .enum(['Draft', 'Self Review Pending', 'Manager Review Pending', 'In Calibration', 'Approved', 'Completed'])
     .optional(),
@@ -280,7 +281,7 @@ export const createAppraisalCycleSchema = z.object({
   description: z.string().optional(),
 });
 
-export const updateAppraisalCycleSchema = createAppraisalCycleSchema.partial();
+export const updateAppraisalCycleSchema = partialUpdate(createAppraisalCycleSchema);
 
 export const queryAppraisalSchema = z.object({
   page: z.union([z.string(), z.number()]).optional(),

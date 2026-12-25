@@ -1,10 +1,11 @@
-import { FilterQuery } from 'mongoose';
+import { QueryFilter } from 'mongoose';
 import { NotificationModel, INotificationDocument } from './notification.model';
 import {
   INotification,
   INotificationQuery,
   IPaginatedResult,
   NotificationStatus,
+  RecipientType,
   DeliveryStatus,
 } from './notification.types';
 import { escapeRegex } from '../../common/utils/regex';
@@ -28,7 +29,7 @@ export class NotificationRepository {
 
   async findAndMarkAsSent(id: string): Promise<INotificationDocument | null> {
     return await NotificationModel.findOneAndUpdate(
-      { _id: id, status: { $ne: NotificationStatus.SENT } },
+      { _id: id, status: NotificationStatus.DRAFT },
       { status: NotificationStatus.SENT },
       { new: true, runValidators: true }
     ).exec();
@@ -44,7 +45,7 @@ export class NotificationRepository {
     const limit = Math.max(1, Math.min(100, query.limit || 10));
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<INotificationDocument> = {};
+    const filter: QueryFilter<INotificationDocument> = {};
 
     if (query.channel) {
       filter.channel = query.channel;
@@ -103,10 +104,10 @@ export class NotificationRepository {
   ): Promise<{ data: INotificationDocument[]; total: number; unreadCount: number }> {
     const skip = (Math.max(1, page) - 1) * limit;
 
-    const filter: FilterQuery<INotificationDocument> = {
-      status: NotificationStatus.SENT,
+    const filter: QueryFilter<INotificationDocument> = {
+      status: { $in: [NotificationStatus.SENT, NotificationStatus.PARTIALLY_SENT] },
       $or: [
-        { recipientType: 'ALL_EMPLOYEES' },
+        { recipientType: RecipientType.ALL_EMPLOYEES },
         { 'recipientDeliveries.recipientId': employeeId },
         ...(email ? [{ 'recipientDeliveries.contactAddress': email }] : []),
       ],

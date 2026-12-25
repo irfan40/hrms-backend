@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { OvertimeModel } from './overtime.model';
 import { IOvertimeDocument, OvertimeQueryParams, IOvertimeMetrics } from './overtime.types';
 
@@ -24,9 +25,9 @@ export class OvertimeRepository {
 
     if (params.search) {
       query.$or = [
-        { employeeName: { $regex: params.search, $options: 'i' } },
-        { department: { $regex: params.search, $options: 'i' } },
-        { reason: { $regex: params.search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { reason: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -35,7 +36,7 @@ export class OvertimeRepository {
     }
 
     if (params.department) {
-      query.department = { $regex: params.department, $options: 'i' };
+      query.department = { $regex: escapeRegex(String(params.department)), $options: 'i' };
     }
 
     if (params.status) {

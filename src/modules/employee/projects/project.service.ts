@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { projectRepository, ProjectRepository } from './project.repository';
 import { CustomerModel } from './project.model';
 import { EmployeeModel } from '../employee.model';
@@ -13,7 +14,7 @@ export class ProjectService {
   }
 
   async createCustomer(data: { name: string; desc?: string }): Promise<ICustomer> {
-    const existing = await CustomerModel.findOne({ name: new RegExp(`^${data.name}$`, 'i') });
+    const existing = await CustomerModel.findOne({ name: new RegExp(`^${escapeRegex(String(data.name))}$`, 'i') });
     if (existing) {
       throw AppError.badRequest('Customer already exists');
     }
@@ -39,13 +40,13 @@ export class ProjectService {
   }): Promise<IProjectRecord[]> {
     const query: any = {};
     if (filter.customerName) {
-      query.customerName = { $regex: filter.customerName, $options: 'i' };
+      query.customerName = { $regex: escapeRegex(String(filter.customerName)), $options: 'i' };
     }
     if (filter.project) {
-      query.project = { $regex: filter.project, $options: 'i' };
+      query.project = { $regex: escapeRegex(String(filter.project)), $options: 'i' };
     }
     if (filter.projectAdmins) {
-      query.projectAdmins = { $regex: filter.projectAdmins, $options: 'i' };
+      query.projectAdmins = { $regex: escapeRegex(String(filter.projectAdmins)), $options: 'i' };
     }
     return await this.repo.getProjects(query);
   }
@@ -56,7 +57,7 @@ export class ProjectService {
     projectAdmins?: string;
     status?: string;
   }): Promise<IProjectRecord> {
-    const customer = await CustomerModel.findOne({ name: new RegExp(`^${data.customerName}$`, 'i') });
+    const customer = await CustomerModel.findOne({ name: new RegExp(`^${escapeRegex(String(data.customerName))}$`, 'i') });
     return await this.repo.createProject({
       customerName: data.customerName,
       customerId: customer?._id,

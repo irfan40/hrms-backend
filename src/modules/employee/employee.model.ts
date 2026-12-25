@@ -109,12 +109,12 @@ const EmployeeSchema = new Schema<IEmployee>(
     },
     phone: {
       type: String,
-      default: '+1-555-0199',
+      default: '',
       trim: true,
     },
     department: {
       type: String,
-      default: 'Software',
+      default: '',
       trim: true,
       index: true,
     },
@@ -124,7 +124,7 @@ const EmployeeSchema = new Schema<IEmployee>(
     },
     jobTitle: {
       type: String,
-      default: 'Engineering',
+      default: '',
       trim: true,
       index: true,
     },
@@ -134,13 +134,13 @@ const EmployeeSchema = new Schema<IEmployee>(
     },
     subUnit: {
       type: String,
-      default: 'Software',
+      default: '',
       trim: true,
       index: true,
     },
     location: {
       type: String,
-      default: 'Kochi',
+      default: '',
       trim: true,
       index: true,
     },
@@ -160,13 +160,13 @@ const EmployeeSchema = new Schema<IEmployee>(
     },
     employmentStatus: {
       type: String,
-      default: 'Full-Time',
+      default: '',
       trim: true,
       index: true,
     },
     attendanceStatus: {
       type: String,
-      default: 'Present',
+      default: '',
       trim: true,
       index: true,
     },
@@ -203,7 +203,7 @@ const EmployeeSchema = new Schema<IEmployee>(
     },
     maritalStatus: {
       type: String,
-      default: 'Single',
+      default: '',
       trim: true,
     },
     dob: {
@@ -213,7 +213,7 @@ const EmployeeSchema = new Schema<IEmployee>(
     },
     gender: {
       type: String,
-      default: 'Female',
+      default: '',
       trim: true,
     },
     bloodType: {
@@ -228,7 +228,7 @@ const EmployeeSchema = new Schema<IEmployee>(
     },
     avatar: {
       type: String,
-      default: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+      default: '',
     },
     workExperience: {
       type: [WorkExperienceSchema],

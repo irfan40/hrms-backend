@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import { NotificationChannel, RecipientType, NotificationStatus, AnnouncementCategory } from './notification.types';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -19,9 +20,7 @@ export const announcementCategories = [
 export const announcementCategorySchema = z.enum(announcementCategories);
 
 export const createNotificationSchema = z.object({
-  channel: z.nativeEnum(NotificationChannel, {
-    errorMap: () => ({ message: 'Invalid channel. Allowed: EMAIL, SMS, WHATSAPP, EMPLOYEE_APP, HUREMASO' }),
-  }),
+  channel: z.nativeEnum(NotificationChannel, { message: 'Invalid channel. Allowed: EMAIL, SMS, WHATSAPP, EMPLOYEE_APP, HUREMASO' }),
   subject: z.string().optional().default(''),
   message: z.string().min(1, 'Message text cannot be empty').max(2000, 'Message text exceeds maximum length of 2000 characters'),
   recipients: z.string().min(1, 'Recipients label is required'),
@@ -33,7 +32,7 @@ export const createNotificationSchema = z.object({
   createdBy: z.string().optional(),
 });
 
-export const updateNotificationSchema = createNotificationSchema.partial();
+export const updateNotificationSchema = partialUpdate(createNotificationSchema);
 
 export const queryNotificationSchema = z.object({
   page: z.string().optional().transform((val) => (val ? parseInt(val, 10) : 1)),

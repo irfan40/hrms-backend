@@ -280,8 +280,8 @@ export class NotificationService {
       throw AppError.notFound(`Notification with ID '${id}' not found`);
     }
 
-    // 1. Idempotency Check BEFORE send logic: If already marked as SENT, return
-    if (existing.status === NotificationStatus.SENT) {
+    // 1. Idempotency: a notification is dispatched once. Failed recipients go through /retry.
+    if (existing.status !== NotificationStatus.DRAFT) {
       return existing;
     }
 
@@ -340,14 +340,6 @@ export class NotificationService {
             delivery.sentAt = new Date();
           }
         }
-      } else {
-        // Fallback for providers that dispatch globally (e.g. stub or mock)
-        for (const delivery of deliveries) {
-          if (delivery.status !== DeliveryStatus.FAILED) {
-            delivery.status = DeliveryStatus.SENT;
-            delivery.sentAt = new Date();
-          }
-        }
       }
 
       claimed.sentCount = deliveries.filter(
@@ -359,6 +351,7 @@ export class NotificationService {
       claimed.failedCount = deliveries.filter(
         (d) => d.status === DeliveryStatus.FAILED || d.status === DeliveryStatus.BOUNCED
       ).length;
+      claimed.status = this.overallStatus(claimed.sentCount, claimed.failedCount);
 
       await claimed.save();
       return claimed;
@@ -413,9 +406,17 @@ export class NotificationService {
     existing.failedCount = deliveries.filter(
       (d) => d.status === DeliveryStatus.FAILED || d.status === DeliveryStatus.BOUNCED
     ).length;
+    existing.status = this.overallStatus(existing.sentCount, existing.failedCount);
 
     await existing.save();
     return existing;
+  }
+
+  /** SENT only when nothing failed; FAILED when nothing went out; otherwise PARTIALLY_SENT. */
+  private overallStatus(sent: number, failed: number): NotificationStatus {
+    if (failed === 0) return NotificationStatus.SENT;
+    if (sent === 0) return NotificationStatus.FAILED;
+    return NotificationStatus.PARTIALLY_SENT;
   }
 
   async getNotificationById(id: string): Promise<INotificationDocument> {
@@ -432,7 +433,7 @@ export class NotificationService {
       throw AppError.notFound(`Notification with ID '${id}' not found`);
     }
 
-    if (existing.status === NotificationStatus.SENT) {
+    if (existing.status !== NotificationStatus.DRAFT) {
       throw AppError.badRequest('Cannot modify a notification that has already been sent');
     }
 
@@ -459,7 +460,7 @@ export class NotificationService {
       throw AppError.notFound(`Notification with ID '${id}' not found`);
     }
 
-    if (existing.status === NotificationStatus.SENT) {
+    if (existing.status !== NotificationStatus.DRAFT) {
       throw AppError.badRequest('Cannot delete a notification that has already been sent');
     }
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().min(1, 'ID is required');
 
@@ -40,8 +41,8 @@ const payrollRecordBaseSchema = z.object({
   category: z.enum(['statement', 'upcoming', 'slips', 'pay-on-request', 'advance-payments']).optional(),
   status: z.enum(['Paid', 'Pending', 'Processing', 'Failed']).optional(),
   notes: z.string().optional(),
-  advanceDetails: z.record(z.any()).optional(),
-  payOnRequestDetails: z.record(z.any()).optional(),
+  advanceDetails: z.record(z.string(), z.any()).optional(),
+  payOnRequestDetails: z.record(z.string(), z.any()).optional(),
 });
 
 export const createPayrollRecordSchema = payrollRecordBaseSchema.transform((data) => ({
@@ -49,7 +50,7 @@ export const createPayrollRecordSchema = payrollRecordBaseSchema.transform((data
   amount: data.amount ?? data.netSalary ?? data.grossSalary ?? data.basicSalary ?? 0,
 }));
 
-export const updatePayrollRecordSchema = payrollRecordBaseSchema.partial();
+export const updatePayrollRecordSchema = partialUpdate(payrollRecordBaseSchema);
 
 export const queryPayrollRecordSchema = z.object({
   page: z.union([z.string(), z.number()]).optional(),

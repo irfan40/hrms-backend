@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -17,7 +18,7 @@ export const createTemplateSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
-export const updateTemplateSchema = createTemplateSchema.partial();
+export const updateTemplateSchema = partialUpdate(createTemplateSchema);
 
 export const generateLetterSchema = z.object({
   templateId: z.string().optional(),
@@ -27,7 +28,7 @@ export const generateLetterSchema = z.object({
   employeeName: z.string().optional(),
   companyName: z.string().optional().default('Acme Corp'),
   subject: z.string().optional(),
-  replacements: z.record(z.string()).optional(),
+  replacements: z.record(z.string(), z.string()).optional(),
 });
 
 export const createCommunicationSchema = z.object({
@@ -65,7 +66,7 @@ export const createCommunicationSchema = z.object({
   attachments: z.array(z.string()).optional().default([]),
 });
 
-export const updateCommunicationSchema = createCommunicationSchema.partial();
+export const updateCommunicationSchema = partialUpdate(createCommunicationSchema);
 
 export const updateStatusSchema = z.object({
   status: z.enum([
@@ -101,7 +102,7 @@ export const createIssuedLetterSchema = z.object({
   documentUrl: z.string().optional().default(''),
 });
 
-export const updateIssuedLetterSchema = createIssuedLetterSchema.partial();
+export const updateIssuedLetterSchema = partialUpdate(createIssuedLetterSchema);
 
 export const aiDraftSchema = z.object({
   category: z.enum(['memo', 'notice', 'circular', 'letter']),

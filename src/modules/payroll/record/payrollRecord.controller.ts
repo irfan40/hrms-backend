@@ -154,7 +154,9 @@ export class PayrollRecordController {
     try {
       const id = mongoIdSchema.parse(req.params.id);
       const { status, approvalRemarks, approvedBy } = approvePayOnRequestSchema.parse(req.body);
-      const record = await this.service.approvePayOnRequest(id, status, approvalRemarks, approvedBy);
+      // The approver is whoever is signed in, not a name the client sends.
+      const approver = req.user?.name || req.user?.username || approvedBy || '';
+      const record = await this.service.approvePayOnRequest(id, status, approvalRemarks, approver);
       sendResponse({
         res,
         statusCode: 200,

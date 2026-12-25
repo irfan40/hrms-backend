@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { ApplicationModel } from './application.model';
 import {
   IApplicationDocument,
@@ -79,17 +80,17 @@ export class ApplicationRepository {
       const [candIds, vacIds] = await Promise.all([
         CandidateModel.find({
           $or: [
-            { name: { $regex: s, $options: 'i' } },
-            { firstName: { $regex: s, $options: 'i' } },
-            { lastName: { $regex: s, $options: 'i' } },
-            { email: { $regex: s, $options: 'i' } },
+            { name: { $regex: escapeRegex(String(s)), $options: 'i' } },
+            { firstName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+            { lastName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+            { email: { $regex: escapeRegex(String(s)), $options: 'i' } },
           ],
         }).select('_id').lean(),
         VacancyModel.find({
           $or: [
-            { title: { $regex: s, $options: 'i' } },
-            { jobTitle: { $regex: s, $options: 'i' } },
-            { department: { $regex: s, $options: 'i' } },
+            { title: { $regex: escapeRegex(String(s)), $options: 'i' } },
+            { jobTitle: { $regex: escapeRegex(String(s)), $options: 'i' } },
+            { department: { $regex: escapeRegex(String(s)), $options: 'i' } },
           ],
         }).select('_id').lean(),
       ]);
@@ -97,16 +98,16 @@ export class ApplicationRepository {
       query.$or = [
         { candidateId: { $in: candIds.map((c) => c._id) } },
         { vacancyId: { $in: vacIds.map((v) => v._id) } },
-        { currentStage: { $regex: s, $options: 'i' } },
-        { status: { $regex: s, $options: 'i' } },
-        { notes: { $regex: s, $options: 'i' } },
+        { currentStage: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { status: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { notes: { $regex: escapeRegex(String(s)), $options: 'i' } },
       ];
     }
 
     if (params.status) {
       // support lenient status matching e.g. "Shot listed" -> "Shortlisted"
       const st = params.status === 'Shot listed' ? 'Shortlisted' : params.status;
-      query.status = { $regex: `^${st}$`, $options: 'i' };
+      query.status = { $regex: `^${escapeRegex(String(st))}$`, $options: 'i' };
     }
 
     if (params.vacancyId) {
@@ -115,7 +116,7 @@ export class ApplicationRepository {
 
     if ((params as any).department) {
       const vacsInDept = await VacancyModel.find({
-        department: { $regex: (params as any).department, $options: 'i' },
+        department: { $regex: escapeRegex(String((params as any).department)), $options: 'i' },
       }).select('_id').lean();
       query.vacancyId = { $in: vacsInDept.map((v) => v._id) };
     }
@@ -129,7 +130,7 @@ export class ApplicationRepository {
     }
 
     if (params.currentStage) {
-      query.currentStage = { $regex: params.currentStage, $options: 'i' };
+      query.currentStage = { $regex: escapeRegex(String(params.currentStage)), $options: 'i' };
     }
 
     if ((params as any).fromDate || (params as any).dateRange) {

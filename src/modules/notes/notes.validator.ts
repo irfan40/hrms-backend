@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid MongoDB ObjectId');
 
@@ -44,7 +45,7 @@ export const createNoteSchema = z.object({
   employeeId: objectIdSchema.optional(),
 });
 
-export const updateNoteSchema = createNoteSchema.partial();
+export const updateNoteSchema = partialUpdate(createNoteSchema);
 
 export const togglePinSchema = z.object({
   pinned: z.boolean().optional(),

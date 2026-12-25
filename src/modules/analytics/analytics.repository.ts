@@ -1,4 +1,5 @@
-import { FilterQuery } from 'mongoose';
+import { escapeRegex } from '../../common/utils/regex';
+import { QueryFilter } from 'mongoose';
 import { EmployeeModel } from '../employee/employee.model';
 import { IEmployee } from '../employee/employee.types';
 import { AttendanceModel } from '../time/attendance/attendance.model';
@@ -35,7 +36,7 @@ import {
 import { CompanyEventModel } from '../events/event.model';
 import { NotificationModel } from '../notification/notification.model';
 import { TaskModel } from '../tasks/tasks.model';
-import { EmployeeRecognitionModel } from './recognition.model';
+import { EmployeeRecognitionModel, IEmployeeRecognitionDocument } from './recognition.model';
 import { IReportFilterParams } from './analytics.types';
 
 export class AnalyticsRepository {
@@ -45,7 +46,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<IEmployee> = {};
+    const filter: QueryFilter<IEmployee> = {};
     if (params.department && params.department !== 'All') {
       filter.department = params.department;
     }
@@ -63,10 +64,10 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { name: { $regex: params.search, $options: 'i' } },
-        { employeeId: { $regex: params.search, $options: 'i' } },
-        { email: { $regex: params.search, $options: 'i' } },
-        { department: { $regex: params.search, $options: 'i' } },
+        { name: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { employeeId: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { email: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -93,6 +94,12 @@ export class AnalyticsRepository {
         EmployeeModel.countDocuments({ gender: 'Female', isTerminated: { $ne: true } }),
       ]);
 
+    // Records created in the last 30 days (the employee model has no separate hire date).
+    const recentHiresCount = await EmployeeModel.countDocuments({
+      isTerminated: { $ne: true },
+      createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+    });
+
     return {
       total,
       records,
@@ -103,6 +110,7 @@ export class AnalyticsRepository {
       totalTerminated,
       maleCount,
       femaleCount,
+      recentHiresCount,
     };
   }
 
@@ -112,9 +120,9 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<IAttendanceDocument> = {};
+    const filter: QueryFilter<IAttendanceDocument> = {};
     if (params.status && params.status !== 'All') {
-      filter.status = params.status;
+      filter.status = params.status as IAttendanceDocument['status'];
     }
     const from = params.fromDate || params.startDate;
     const to = params.toDate || params.endDate;
@@ -124,7 +132,7 @@ export class AnalyticsRepository {
       if (to) filter.date.$lte = to;
     }
     if (params.search) {
-      filter.employeeName = { $regex: params.search, $options: 'i' };
+      filter.employeeName = { $regex: escapeRegex(String(params.search)), $options: 'i' };
     }
 
     const [total, records, statusAgg, dailyAgg, overtimeRecords] = await Promise.all([
@@ -156,9 +164,9 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<ILeaveRequest> = {};
+    const filter: QueryFilter<ILeaveRequest> = {};
     if (params.status && params.status !== 'All') {
-      filter.status = params.status;
+      filter.status = params.status as ILeaveRequest['status'];
     }
     if (params.type && params.type !== 'All') {
       filter.leaveType = params.type;
@@ -175,8 +183,8 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { employeeName: { $regex: params.search, $options: 'i' } },
-        { leaveType: { $regex: params.search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { leaveType: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -205,7 +213,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.department && params.department !== 'All') {
       filter.department = params.department;
     }
@@ -216,7 +224,7 @@ export class AnalyticsRepository {
       filter.category = params.category;
     }
     if (params.search) {
-      filter.employeeName = { $regex: params.search, $options: 'i' };
+      filter.employeeName = { $regex: escapeRegex(String(params.search)), $options: 'i' };
     }
 
     const [
@@ -275,15 +283,15 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.status = params.status;
     }
     if (params.search) {
       filter.$or = [
-        { name: { $regex: params.search, $options: 'i' } },
-        { email: { $regex: params.search, $options: 'i' } },
-        { vacancy: { $regex: params.search, $options: 'i' } },
+        { name: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { email: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { vacancy: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -300,7 +308,7 @@ export class AnalyticsRepository {
       CandidateModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
       CandidateModel.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
       CandidateModel.aggregate([{ $group: { _id: '$source', count: { $sum: 1 } } }, { $sort: { count: -1 } }]),
-      VacancyModel.countDocuments({ status: { $in: ['Active', 'Open', 'Published'] } }),
+      VacancyModel.countDocuments({ status: { $in: ['Available', 'Active', 'Open'] } }),
       ApplicationModel.countDocuments(),
       InterviewModel.countDocuments(),
     ]);
@@ -322,7 +330,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.status = params.status;
     }
@@ -331,9 +339,9 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { name: { $regex: params.search, $options: 'i' } },
-        { candidateId: { $regex: params.search, $options: 'i' } },
-        { role: { $regex: params.search, $options: 'i' } },
+        { name: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { candidateId: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { role: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -362,7 +370,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.status = params.status;
     }
@@ -371,9 +379,9 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { employeeName: { $regex: params.search, $options: 'i' } },
-        { recordId: { $regex: params.search, $options: 'i' } },
-        { role: { $regex: params.search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { recordId: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { role: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -402,7 +410,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.status = params.status;
     }
@@ -411,8 +419,8 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { employeeName: { $regex: params.search, $options: 'i' } },
-        { role: { $regex: params.search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { role: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -445,7 +453,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.status = params.status;
     }
@@ -454,9 +462,9 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { fullName: { $regex: params.search, $options: 'i' } },
-        { email: { $regex: params.search, $options: 'i' } },
-        { appUserId: { $regex: params.search, $options: 'i' } },
+        { fullName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { email: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { appUserId: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -500,7 +508,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.status = params.status;
     }
@@ -509,8 +517,8 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { title: { $regex: params.search, $options: 'i' } },
-        { organizer: { $regex: params.search, $options: 'i' } },
+        { title: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { organizer: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -530,7 +538,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.status = params.status;
     }
@@ -539,9 +547,9 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { subject: { $regex: params.search, $options: 'i' } },
-        { message: { $regex: params.search, $options: 'i' } },
-        { recipients: { $regex: params.search, $options: 'i' } },
+        { subject: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { message: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { recipients: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -571,7 +579,7 @@ export class AnalyticsRepository {
     const limit = params.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
     if (params.status && params.status !== 'All') {
       filter.column = params.status;
     }
@@ -580,10 +588,10 @@ export class AnalyticsRepository {
     }
     if (params.search) {
       filter.$or = [
-        { title: { $regex: params.search, $options: 'i' } },
-        { description: { $regex: params.search, $options: 'i' } },
-        { assigneeName: { $regex: params.search, $options: 'i' } },
-        { type: { $regex: params.search, $options: 'i' } },
+        { title: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { description: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { assigneeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { type: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -672,7 +680,7 @@ export class AnalyticsRepository {
     return await EmployeeRecognitionModel.find(filter).sort({ awardedDate: -1, createdAt: -1 }).lean();
   }
 
-  async getRecognitionByPeriod(periodType: string, periodLabel: string) {
+  async getRecognitionByPeriod(periodType: IEmployeeRecognitionDocument['periodType'], periodLabel: string) {
     return await EmployeeRecognitionModel.findOne({ periodType, periodLabel }).lean();
   }
 

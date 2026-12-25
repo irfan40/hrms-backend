@@ -15,7 +15,7 @@ const LocationSchema = new Schema<ILocation>(
     name: { type: String, required: true, trim: true },
     city: { type: String, required: true, trim: true },
     country: { type: String, required: true, trim: true, default: 'United States' },
-    phone: { type: String, default: '+1-555-0100' },
+    phone: { type: String, default: '' },
     employees: { type: Number, default: 0 },
   },
   { timestamps: true }

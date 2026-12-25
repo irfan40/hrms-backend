@@ -8,6 +8,7 @@ import {
   UpdateBenefitSchemeDTO,
 } from '../payroll.types';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class BenefitAdvanceRepository {
   // ─── Benefit Advance Applications ──────────────────────────────────────────
@@ -21,7 +22,7 @@ export class BenefitAdvanceRepository {
   }
 
   async update(id: string, data: Partial<IBenefitAdvanceDocument>): Promise<IBenefitAdvanceDocument | null> {
-    return BenefitAdvanceModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return BenefitAdvanceModel.findByIdAndUpdate<IBenefitAdvanceDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<IBenefitAdvanceDocument | null> {
@@ -93,11 +94,12 @@ export class BenefitAdvanceRepository {
   }
 
   async updateScheme(id: string, data: UpdateBenefitSchemeDTO): Promise<IBenefitSchemeDocument | null> {
-    return BenefitSchemeModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return BenefitSchemeModel.findByIdAndUpdate<IBenefitSchemeDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   // ─── Seeding ───────────────────────────────────────────────────────────────
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await BenefitAdvanceModel.countDocuments();
     if (count > 0) return;
     const today = new Date().toISOString().split('T')[0];
@@ -111,6 +113,7 @@ export class BenefitAdvanceRepository {
   }
 
   async seedSchemesIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await BenefitSchemeModel.countDocuments();
     if (count > 0) return;
 

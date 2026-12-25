@@ -2,6 +2,9 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { config } from '../src/common/config/env';
+// This suite exercises the demo sample-data seeders, which are off by default.
+config.ENABLE_DEMO_SEED = true;
 import { CalendarEventModel } from '../src/modules/calendar/calendar.model';
 import { InterviewModel } from '../src/modules/recruitment/interview/interview.model';
 import { HolidayModel } from '../src/modules/employee/leave/leave.model';

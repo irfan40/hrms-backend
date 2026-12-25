@@ -17,6 +17,7 @@ import {
   IAppSettingsConfig,
   IAppSettingsDocument,
 } from './employeeApp.types';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class EmployeeAppRepository {
   // ================= USERS =================
@@ -86,7 +87,7 @@ export class EmployeeAppRepository {
   }
 
   async updateAnnouncement(id: string, data: Partial<IAppAnnouncement>): Promise<IAppAnnouncementDocument | null> {
-    return AppAnnouncementModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return AppAnnouncementModel.findByIdAndUpdate<IAppAnnouncementDocument>(id, { $set: data }, { new: true });
   }
 
   async deleteAnnouncement(id: string): Promise<IAppAnnouncementDocument | null> {
@@ -117,7 +118,7 @@ export class EmployeeAppRepository {
   }
 
   async updateRequest(id: string, data: Partial<IAppEmployeeRequest>): Promise<IAppEmployeeRequestDocument | null> {
-    return AppEmployeeRequestModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return AppEmployeeRequestModel.findByIdAndUpdate<IAppEmployeeRequestDocument>(id, { $set: data }, { new: true });
   }
 
   // ================= ACTIVITY LOGS =================
@@ -168,9 +169,10 @@ export class EmployeeAppRepository {
           screenshotBlocked: true,
           enforceStrongPassword: true,
         },
-        supportContactEmail: 'app-support@huremaso.com',
-        supportContactPhone: '+1 (800) 555-0199',
-        updatedBy: 'System Administrator',
+        // Support contact details are entered by an administrator, not assumed.
+        supportContactEmail: '',
+        supportContactPhone: '',
+        updatedBy: '',
       });
     }
     return settings;
@@ -181,13 +183,14 @@ export class EmployeeAppRepository {
     if (!settings) {
       return AppSettingsModel.create(data);
     }
-    return AppSettingsModel.findByIdAndUpdate(settings._id, { $set: data }, { new: true });
+    return AppSettingsModel.findByIdAndUpdate<IAppSettingsDocument>(settings._id, { $set: data }, { new: true });
   }
 
   // ================= SEED INITIAL DATA =================
   private seedAttempted = false;
 
   private async ensureSeedData(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     if (this.seedAttempted) return;
     this.seedAttempted = true;
 

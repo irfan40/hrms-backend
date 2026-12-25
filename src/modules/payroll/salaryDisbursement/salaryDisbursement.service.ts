@@ -1,3 +1,4 @@
+import { uniqueRef } from '../../../common/utils/uniqueRef';
 import { salaryDisbursementRepository, SalaryDisbursementRepository } from './salaryDisbursement.repository';
 import {
   ISalaryDisbursementDocument,
@@ -24,7 +25,7 @@ export class SalaryDisbursementService {
   }
 
   async create(data: CreateSalaryDisbursementDTO): Promise<ISalaryDisbursementDocument> {
-    const disbursementId = `DISB-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+    const disbursementId = uniqueRef('DISB');
     const deductions = data.deductions !== undefined ? data.deductions : 0;
     const netAmount = data.netAmount !== undefined ? data.netAmount : Math.max(0, data.grossAmount - deductions);
 

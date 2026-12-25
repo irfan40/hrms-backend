@@ -9,9 +9,27 @@ import {
   RecipientType,
   DeliveryStatus,
 } from '../src/modules/notification/notification.types';
+import { rawRequest, bearer } from './setup/authedSupertest';
 import { providerRegistry } from '../src/modules/notification/providers/index';
 import { EmployeeModel } from '../src/modules/employee/employee.model';
 import { DepartmentModel } from '../src/modules/admin/jobConfig/department.model';
+
+// Real delivery goes through SMTP and the Twilio/Meta APIs. Stand in for those transports so the
+// tests exercise the per-recipient tracking without network calls or credentials.
+jest.mock('../src/modules/notification/providers/transport', () => {
+  const actual = jest.requireActual('../src/modules/notification/providers/transport');
+  let n = 0;
+  return {
+    ...actual,
+    getMailTransport: () => ({
+      from: 'hr@example.test',
+      transporter: { sendMail: async () => ({ messageId: `<test-${++n}@example.test>` }) },
+    }),
+    twilioSettings: () => ({ sid: 'ACtest', token: 'token', from: '+15550000000' }),
+    whatsappSettings: () => ({ token: 'token', phoneNumberId: '1234', version: 'v21.0' }),
+    postJson: async () => ({ ok: true, status: 200, body: { sid: `SM${++n}`, messages: [{ id: `wamid.${++n}` }] } }),
+  };
+});
 
 let mongoServer: MongoMemoryServer;
 
@@ -339,7 +357,8 @@ describe('Notification Backend API Integration Tests', () => {
       const res = await request(app).post(`/api/v1/notifications/${doc.id}/send`);
 
       expect(res.status).toBe(200);
-      expect(res.body.data.status).toBe(NotificationStatus.SENT);
+      // Carol's address is invalid, so the notification only partly went out.
+      expect(res.body.data.status).toBe(NotificationStatus.PARTIALLY_SENT);
       expect(res.body.data.recipientDeliveries).toBeDefined();
       expect(res.body.data.recipientDeliveries.length).toBeGreaterThan(0);
 
@@ -367,8 +386,10 @@ describe('Notification Backend API Integration Tests', () => {
       const res = await request(app).post(`/api/v1/notifications/${doc.id}/send`);
 
       expect(res.status).toBe(200);
-      expect(res.body.data.status).toBe(NotificationStatus.SENT);
       expect(res.body.data.sentCount).toBeGreaterThan(0);
+      // Recipients without a valid phone number fail individually; the rest still go out.
+      const expected = res.body.data.failedCount > 0 ? NotificationStatus.PARTIALLY_SENT : NotificationStatus.SENT;
+      expect(res.body.data.status).toBe(expected);
     });
 
     it('should dispatch HUREMASO broadcast with announcement category', async () => {
@@ -399,12 +420,15 @@ describe('Notification Backend API Integration Tests', () => {
 
       const firstSend = await request(app).post(`/api/v1/notifications/${doc.id}/send`);
       expect(firstSend.status).toBe(200);
-      expect(firstSend.body.data.status).toBe(NotificationStatus.SENT);
+      expect(firstSend.body.data.status).not.toBe(NotificationStatus.DRAFT);
 
-      // Second send call
+      // Second send call returns the first result unchanged and dispatches nothing new
+      const sendSpy = jest.spyOn(providerRegistry.getProvider(NotificationChannel.EMAIL), 'send');
       const secondSend = await request(app).post(`/api/v1/notifications/${doc.id}/send`);
       expect(secondSend.status).toBe(200);
-      expect(secondSend.body.data.status).toBe(NotificationStatus.SENT);
+      expect(secondSend.body.data.status).toBe(firstSend.body.data.status);
+      expect(secondSend.body.data.sentCount).toBe(firstSend.body.data.sentCount);
+      expect(sendSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -594,6 +618,31 @@ describe('Notification Backend API Integration Tests', () => {
       const res = await request(app).delete(`/api/v1/notifications/${fakeId}`);
 
       expect(res.status).toBe(404);
+    });
+  });
+  describe('Access control', () => {
+    const ess = bearer({ id: new mongoose.Types.ObjectId().toString(), role: 'ESS', employeeId: 'EMP-002' });
+
+    it('lets an employee read only their own inbox, whatever employeeId they ask for', async () => {
+      await NotificationModel.create({
+        channel: NotificationChannel.HUREMASO,
+        subject: 'For Alice only',
+        message: 'Private',
+        recipients: 'EMP-001',
+        recipientType: RecipientType.EMPLOYEES,
+        status: NotificationStatus.SENT,
+        recipientDeliveries: [{ recipientId: 'EMP-001', name: 'Alice', status: DeliveryStatus.DELIVERED }],
+      });
+      const res = await rawRequest(app).get('/api/v1/notifications/my-notifications?employeeId=EMP-001').set('Authorization', ess);
+      expect(res.status).toBe(200);
+      expect(res.body.data.map((n: any) => n.subject)).not.toContain('For Alice only');
+    });
+
+    it('refuses notification authoring and history to an employee', async () => {
+      expect((await rawRequest(app).get('/api/v1/notifications').set('Authorization', ess)).status).toBe(403);
+      const create = await rawRequest(app).post('/api/v1/notifications').set('Authorization', ess)
+        .send({ channel: NotificationChannel.EMAIL, subject: 'x', message: 'x', recipientType: RecipientType.ALL_EMPLOYEES });
+      expect(create.status).toBe(403);
     });
   });
 });

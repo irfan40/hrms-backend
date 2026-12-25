@@ -142,9 +142,9 @@ export class TalentPoolService {
         candidateId: candidate._id,
         vacancyId: vacancy._id,
         status: 'Screening',
-        stage: 'Screening',
-        source: `Talent Pool (${pool.name})`,
-        appliedDate: new Date().toISOString().split('T')[0],
+        currentStage: 'Screening',
+        notes: `Sourced from talent pool: ${pool.name}`,
+        appliedDate: new Date(),
       });
     }
 

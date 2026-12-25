@@ -74,13 +74,7 @@ export class PaymentApplicationController {
   testConnection = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const id = mongoIdSchema.parse(req.params.id);
-      const result = await this.service.testConnection(id);
-      sendResponse({
-        res,
-        statusCode: 200,
-        message: result.message,
-        data: result,
-      });
+      await this.service.testConnection(id); // always rejects with 501 until a provider connector exists
     } catch (err) {
       next(err);
     }
@@ -89,13 +83,7 @@ export class PaymentApplicationController {
   sync = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const id = mongoIdSchema.parse(req.params.id);
-      const item = await this.service.sync(id);
-      sendResponse({
-        res,
-        statusCode: 200,
-        message: 'Payment synchronization completed',
-        data: item,
-      });
+      await this.service.sync(id); // always rejects with 501 until a provider connector exists
     } catch (err) {
       next(err);
     }

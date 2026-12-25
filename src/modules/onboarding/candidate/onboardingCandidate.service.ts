@@ -1,3 +1,4 @@
+import { uniqueRef } from '../../../common/utils/uniqueRef';
 import { onboardingCandidateRepository, OnboardingCandidateRepository } from './onboardingCandidate.repository';
 import {
   IOnboardingCandidateDocument,
@@ -33,8 +34,9 @@ export class OnboardingCandidateService {
   }
 
   async create(data: CreateOnboardingCandidateDTO): Promise<IOnboardingCandidateDocument> {
-    const candidateId = `ONB-${Math.floor(100 + Math.random() * 900)}`;
-    const startDate = data.startDate || new Date(Date.now() + 14 * 86400000).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    const candidateId = uniqueRef('ONB');
+    // No start date until HR confirms one.
+    const startDate = data.startDate || '';
 
     return this.repo.create({
       ...data,
@@ -43,17 +45,17 @@ export class OnboardingCandidateService {
       status: data.status || 'Offer Accepted',
       offer: {
         roleTitle: data.role,
-        baseSalary: data.baseSalary || '$150,000',
-        equity: data.equity || '0.10%',
-        bonus: '10% Annual',
+        baseSalary: data.baseSalary || '',
+        equity: data.equity || '',
+        bonus: (data as any).bonus || '',
         offerDate: new Date().toISOString().split('T')[0],
         status: 'Offer Accepted',
       },
       buddyManager: {
-        buddyName: data.buddyName || 'Team Lead',
-        buddyRole: 'Senior Engineer',
-        managerName: data.managerName || 'Engineering Director',
-        managerRole: 'Director',
+        buddyName: data.buddyName || '',
+        buddyRole: '',
+        managerName: data.managerName || '',
+        managerRole: '',
         department: data.department,
         meetingScheduled: false,
       },
@@ -174,21 +176,19 @@ export class OnboardingCandidateService {
 
   async convertToEmployee(id: string): Promise<{ employee: unknown; candidate: IOnboardingCandidateDocument }> {
     const candidate = await this.getById(id);
-    const nameParts = candidate.name.trim().split(' ');
-    const firstName = nameParts[0] || 'Employee';
-    const lastName = nameParts.slice(1).join(' ') || 'Onboarded';
+    const nameParts = candidate.name.trim().split(/\s+/);
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ');
 
+    // Carry over only what onboarding actually recorded; HR completes the rest on the employee record.
     const validatedEmployeeData = createEmployeeSchema.parse({
       firstName,
-      lastName,
+      ...(lastName ? { lastName } : {}),
       name: candidate.name,
       email: candidate.email,
-      phone: candidate.phone || '+1-555-0199',
-      department: candidate.department || 'Engineering',
-      jobTitle: candidate.role || 'Software Engineer',
-      location: 'Headquarters',
-      employmentStatus: 'Full-Time Permanent',
-      attendanceStatus: 'Present',
+      ...(candidate.phone ? { phone: candidate.phone } : {}),
+      ...(candidate.department ? { department: candidate.department } : {}),
+      ...(candidate.role ? { jobTitle: candidate.role } : {}),
       category: 'staff',
     });
 

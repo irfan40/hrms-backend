@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { VacancyModel, IVacancyDocument } from './vacancy.model';
 import { CreateVacancyDTO, UpdateVacancyDTO, VacancyQueryParams } from './vacancy.types';
 import mongoose from 'mongoose';
@@ -50,11 +51,11 @@ export class VacancyRepository {
     }
 
     if (params.location) {
-      filter.location = { $regex: params.location, $options: 'i' };
+      filter.location = { $regex: escapeRegex(String(params.location)), $options: 'i' };
     }
 
     if (params.employmentType) {
-      filter.employmentType = { $regex: params.employmentType, $options: 'i' };
+      filter.employmentType = { $regex: escapeRegex(String(params.employmentType)), $options: 'i' };
     }
 
     if (params.hiringManager) {

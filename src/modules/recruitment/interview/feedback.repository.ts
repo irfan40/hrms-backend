@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { FeedbackModel } from './feedback.model';
 import { IFeedbackDocument, CreateFeedbackDTO, UpdateFeedbackDTO } from './interview.types';
 
@@ -40,9 +41,9 @@ export class FeedbackRepository {
     if (params.search && params.search.trim()) {
       const s = params.search.trim();
       query.$or = [
-        { candidateName: { $regex: s, $options: 'i' } },
-        { interviewerName: { $regex: s, $options: 'i' } },
-        { position: { $regex: s, $options: 'i' } },
+        { candidateName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { interviewerName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { position: { $regex: escapeRegex(String(s)), $options: 'i' } },
       ];
     }
     return FeedbackModel.find(query).populate(['interviewId', 'candidateId', 'interviewerEmployeeId']).sort({ submittedAt: -1, createdAt: -1 });

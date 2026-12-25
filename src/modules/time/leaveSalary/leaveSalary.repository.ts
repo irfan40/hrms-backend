@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { LeaveSalaryModel } from './leaveSalary.model';
 import { ILeaveSalaryDocument, LeaveSalaryQueryParams, ILeaveSalaryMetrics } from './leaveSalary.types';
 
@@ -24,9 +25,9 @@ export class LeaveSalaryRepository {
 
     if (params.search) {
       query.$or = [
-        { employeeName: { $regex: params.search, $options: 'i' } },
-        { department: { $regex: params.search, $options: 'i' } },
-        { leaveType: { $regex: params.search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { leaveType: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -35,7 +36,7 @@ export class LeaveSalaryRepository {
     }
 
     if (params.department) {
-      query.department = { $regex: params.department, $options: 'i' };
+      query.department = { $regex: escapeRegex(String(params.department)), $options: 'i' };
     }
 
     if (params.status) {
@@ -76,11 +77,11 @@ export class LeaveSalaryRepository {
     });
 
     return {
-      totalEncashableDays: totalEncashableDays || 342,
-      totalEncashableDaysText: `${totalEncashableDays || 342} Days`,
-      totalEncashmentValuation: totalEncashmentValuation || 42850,
-      totalEncashmentValuationText: `$${(totalEncashmentValuation || 42850).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-      activeApplicationsCount: activeApplicationsCount || 8,
+      totalEncashableDays,
+      totalEncashableDaysText: `${totalEncashableDays} Days`,
+      totalEncashmentValuation,
+      totalEncashmentValuationText: `$${totalEncashmentValuation.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      activeApplicationsCount,
     };
   }
 }

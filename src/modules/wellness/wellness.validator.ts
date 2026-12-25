@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 // ========================= FINANCIAL INCENTIVES =========================
 
@@ -69,7 +70,7 @@ export const createFinancialIncentiveSchema = z.object({
   financialLiteracyPrograms: z.array(financialLiteracyProgramSchema).optional().default([]),
 });
 
-export const updateFinancialIncentiveSchema = createFinancialIncentiveSchema.partial().extend({
+export const updateFinancialIncentiveSchema = partialUpdate(createFinancialIncentiveSchema).extend({
   employeeId: z.string().optional(),
 });
 
@@ -161,14 +162,14 @@ export const createEmployeeDevelopmentSchema = z.object({
   nextReviewDate: z.string().optional(),
 });
 
-export const updateEmployeeDevelopmentSchema = createEmployeeDevelopmentSchema.partial().extend({
+export const updateEmployeeDevelopmentSchema = partialUpdate(createEmployeeDevelopmentSchema).extend({
   employeeId: z.string().optional(),
 });
 
 export const addLearningProgramSchema = learningProgramSchema;
-export const updateLearningProgramSchema = learningProgramSchema.partial();
+export const updateLearningProgramSchema = partialUpdate(learningProgramSchema);
 export const addCertificationSchema = certificationSchema;
-export const updateCertificationSchema = certificationSchema.partial().extend({
+export const updateCertificationSchema = partialUpdate(certificationSchema).extend({
   verifiedBy: z.string().optional(),
   verifiedAt: z.string().optional(),
   renewedAt: z.string().optional(),
@@ -176,7 +177,7 @@ export const updateCertificationSchema = certificationSchema.partial().extend({
 export const requestMentorshipSchema = mentorshipRequestSchema;
 export const addMentorshipSessionSchema = mentorshipSessionSchema;
 export const addCareerGoalSchema = careerGoalSchema;
-export const updateCareerGoalSchema = careerGoalSchema.partial();
+export const updateCareerGoalSchema = partialUpdate(careerGoalSchema);
 
 // ========================= HEALTH & WELLNESS =========================
 
@@ -235,7 +236,7 @@ export const createHealthWellnessSchema = z.object({
   fitnessChallengeRank: z.number().min(1).optional(),
 });
 
-export const updateHealthWellnessSchema = createHealthWellnessSchema.partial().extend({
+export const updateHealthWellnessSchema = partialUpdate(createHealthWellnessSchema).extend({
   employeeId: z.string().optional(),
 });
 
@@ -326,7 +327,7 @@ export const createWorkplaceLifeBalanceSchema = z.object({
   fringeCurrency: z.string().optional().default('USD'),
 });
 
-export const updateWorkplaceLifeBalanceSchema = createWorkplaceLifeBalanceSchema.partial().extend({
+export const updateWorkplaceLifeBalanceSchema = partialUpdate(createWorkplaceLifeBalanceSchema).extend({
   employeeId: z.string().optional(),
 });
 

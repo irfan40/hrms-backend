@@ -4,6 +4,7 @@ import { sendResponse } from '../../../common/utils/apiResponse';
 import {
   createEmployeeRequestSchema,
   updateRequestStatusSchema,
+  updateEmployeeRequestSchema,
   mongoIdSchema,
 } from './request.validator';
 
@@ -56,18 +57,42 @@ export class EmployeeRequestController {
     try {
       const id = mongoIdSchema.parse(req.params.id);
       const validated = updateRequestStatusSchema.parse(req.body);
-      const result = await this.service.updateStatus(
-        id,
-        validated.status,
-        validated.approver,
-        validated.rejectionReason
-      );
+      // The approver is the signed-in user; a name in the body is ignored.
+      const approver = req.user?.name || req.user?.username || 'Unknown user';
+      const result = await this.service.updateStatus(id, validated.status, approver, validated.rejectionReason);
       sendResponse({
         res,
         statusCode: 200,
         message: `Request status updated to ${validated.status}`,
         data: result,
       });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  updateRequest = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const id = mongoIdSchema.parse(req.params.id);
+      const data = updateEmployeeRequestSchema.parse(req.body);
+      sendResponse({ res, statusCode: 200, message: 'Request updated', data: await this.service.updateRequest(id, data) });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  deleteRequest = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await this.service.deleteRequest(mongoIdSchema.parse(req.params.id));
+      sendResponse({ res, statusCode: 200, message: 'Request deleted' });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getSummaryStats = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      sendResponse({ res, statusCode: 200, data: await this.service.getSummaryStats() });
     } catch (err) {
       next(err);
     }

@@ -31,7 +31,7 @@ export class LeaveRepository {
   }
 
   async updateRequest(id: string, data: Partial<ILeaveRequest>): Promise<ILeaveRequest | null> {
-    return await LeaveRequestModel.findByIdAndUpdate(id, data, { new: true });
+    return await LeaveRequestModel.findByIdAndUpdate<ILeaveRequest>(id, data, { new: true });
   }
 
   async findOverlappingRequests(
@@ -78,7 +78,7 @@ export class LeaveRepository {
   }
 
   async saveLeavePeriod(data: Partial<ILeavePeriodConfig>): Promise<ILeavePeriodConfig> {
-    return await LeavePeriodConfigModel.findOneAndUpdate({}, data, { upsert: true, new: true });
+    return await LeavePeriodConfigModel.findOneAndUpdate<ILeavePeriodConfig>({}, data, { upsert: true, new: true });
   }
 
   async getLeaveTypes(): Promise<ILeaveTypeConfig[]> {
@@ -101,7 +101,7 @@ export class LeaveRepository {
   }
 
   async updateLeaveType(id: string, data: Partial<ILeaveTypeConfig>): Promise<ILeaveTypeConfig | null> {
-    return await LeaveTypeModel.findByIdAndUpdate(id, data, { new: true });
+    return await LeaveTypeModel.findByIdAndUpdate<ILeaveTypeConfig>(id, data, { new: true });
   }
 
   async deleteLeaveType(id: string): Promise<boolean> {
@@ -126,7 +126,7 @@ export class LeaveRepository {
   }
 
   async saveWorkWeek(data: Partial<IWorkWeekConfig>): Promise<IWorkWeekConfig> {
-    return await WorkWeekConfigModel.findOneAndUpdate({}, data, { upsert: true, new: true });
+    return await WorkWeekConfigModel.findOneAndUpdate<IWorkWeekConfig>({}, data, { upsert: true, new: true });
   }
 
   // Holidays

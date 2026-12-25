@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -11,7 +12,7 @@ export const createCustomerSchema = z.object({
   desc: z.string().optional().default('-'),
 });
 
-export const updateCustomerSchema = createCustomerSchema.partial();
+export const updateCustomerSchema = partialUpdate(createCustomerSchema);
 
 export const createProjectSchema = z.object({
   customerName: z.string().min(1, 'Customer name is required'),
@@ -20,4 +21,4 @@ export const createProjectSchema = z.object({
   status: z.string().optional().default('Active'),
 });
 
-export const updateProjectSchema = createProjectSchema.partial();
+export const updateProjectSchema = partialUpdate(createProjectSchema);

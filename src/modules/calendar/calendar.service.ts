@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../common/utils/regex';
 import { calendarRepository, CalendarRepository } from './calendar.repository';
 import {
   CreateCalendarEventDTO,
@@ -279,7 +280,7 @@ export class CalendarService {
     try {
       const query: any = {};
       if (params.status && params.status.toLowerCase() !== 'all') {
-        query.status = { $regex: `^${params.status}$`, $options: 'i' };
+        query.status = { $regex: `^${escapeRegex(String(params.status))}$`, $options: 'i' };
       }
       const rawInterviews = await InterviewModel.find(query)
         .populate('candidateId')

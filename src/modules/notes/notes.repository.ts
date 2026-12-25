@@ -1,5 +1,7 @@
+import { escapeRegex } from '../../common/utils/regex';
 import { NoteModel } from './notes.model';
 import { INoteDocument, NoteQueryParams, IChecklistItem, CategoryCountSummary } from './notes.types';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class NotesRepository {
   async create(data: Partial<INoteDocument>): Promise<INoteDocument> {
@@ -23,7 +25,7 @@ export class NotesRepository {
     const query: any = {};
 
     if (params.search && params.search.trim() !== '') {
-      const searchRegex = { $regex: params.search.trim(), $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(String(params.search.trim())), $options: 'i' };
       query.$or = [
         { title: searchRegex },
         { content: searchRegex },
@@ -36,12 +38,12 @@ export class NotesRepository {
     }
 
     if (params.category && params.category.toLowerCase() !== 'all') {
-      query.category = { $regex: `^${params.category.trim()}$`, $options: 'i' };
+      query.category = { $regex: `^${escapeRegex(String(params.category.trim()))}$`, $options: 'i' };
     }
 
     // Tag filtering
     if (params.tag && params.tag.trim() !== '') {
-      query.tags = { $regex: `^${params.tag.trim()}$`, $options: 'i' };
+      query.tags = { $regex: `^${escapeRegex(String(params.tag.trim()))}$`, $options: 'i' };
     } else if (params.tags) {
       const tagList = Array.isArray(params.tags) ? params.tags : [params.tags];
       query.tags = { $in: tagList };
@@ -124,6 +126,7 @@ export class NotesRepository {
   }
 
   async seedDefaultNotesIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await NoteModel.countDocuments();
     if (count === 0) {
       const defaults: Partial<INoteDocument>[] = [

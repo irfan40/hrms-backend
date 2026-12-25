@@ -1,4 +1,7 @@
-import { Router } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
+import mongoose from 'mongoose';
+import { AppError } from '../../common/errors/AppError';
+import { EmployeeModel } from '../employee/employee.model';
 import {
   // Financial Incentives
   getFinancialIncentiveByEmployee,
@@ -66,6 +69,34 @@ import {
 } from './wellness.controller';
 
 const router = Router();
+
+/**
+ * Wellness records hold health and pay data. HR and Admin see everyone's; anyone else may read
+ * only their own records (by the employee their account is linked to) and may not list others'.
+ */
+const ownWellnessOnly = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const role = req.user?.role;
+    if (role === 'Admin' || role === 'HR') return next();
+    // Runs before route matching, so the employee id is read from the path itself.
+    const byEmployee = req.path.match(/^\/(financial-incentives|employee-development|health|workplace-balance)\/([^/]+)\/?$/);
+    const requested = (byEmployee ? decodeURIComponent(byEmployee[2]) : typeof req.query.employeeId === 'string' ? req.query.employeeId : '').trim();
+    // Company-wide totals carry no one's record.
+    if (!requested && req.path === '/stats/summary') return next();
+    if (!requested) return next(AppError.forbidden('Only HR can list wellness records'));
+    const linked = (req.user?.employeeId || '').trim();
+    if (!linked) return next(AppError.forbidden('Your account is not linked to an employee record'));
+    const me = mongoose.Types.ObjectId.isValid(linked)
+      ? await EmployeeModel.findById(linked).select('employeeId').lean()
+      : await EmployeeModel.findOne({ employeeId: linked }).select('employeeId').lean();
+    const mine = new Set([linked, me ? String(me._id) : '', me?.employeeId || ''].filter(Boolean));
+    if (!mine.has(requested)) return next(AppError.forbidden("You can only view your own wellness records"));
+    next();
+  } catch (e) {
+    next(e);
+  }
+};
+router.get(/.*/, ownWellnessOnly);
 
 // ========================= STATS SUMMARY =========================
 router.get('/stats/summary', getWellnessSummaryStats);

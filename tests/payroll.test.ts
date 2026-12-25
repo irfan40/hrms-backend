@@ -2,6 +2,9 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { config } from '../src/common/config/env';
+// This suite exercises the demo sample-data seeders, which are off by default.
+config.ENABLE_DEMO_SEED = true;
 import { PayrollRecordModel } from '../src/modules/payroll/record/payrollRecord.model';
 import { PayGradeModel } from '../src/modules/payroll/payGrade/payGrade.model';
 import { BenefitSchemeModel } from '../src/modules/payroll/benefitAdvance/benefitScheme.model';
@@ -261,7 +264,7 @@ describe('HUREMASO HRMS - Full Payroll Module Integration Tests', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe('Approved');
-      expect(res.body.data.approvedBy).toBe('HR Director');
+      expect(res.body.data.approvedBy).toBe('Test Admin') // recorded from the session, not the request body;
     });
   });
 
@@ -375,20 +378,17 @@ describe('HUREMASO HRMS - Full Payroll Module Integration Tests', () => {
       appId = res.body.data._id || res.body.data.id;
     });
 
-    it('should execute live connection test endpoint', async () => {
+    it('reports that provider connection tests are unavailable instead of faking success', async () => {
       const res = await request(app).post(`/api/v1/payroll/payment-apps/${appId}/test-connection`);
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data).toHaveProperty('success', true);
-      expect(res.body.data).toHaveProperty('latencyMs');
-      expect(res.body.data).toHaveProperty('verifiedAt');
+      expect(res.status).toBe(501);
+      expect(res.body.success).toBe(false);
     });
 
-    it('should execute payment gateway synchronization', async () => {
+    it('reports that provider sync is unavailable and leaves the status untouched', async () => {
       const res = await request(app).post(`/api/v1/payroll/payment-apps/${appId}/sync`);
-      expect(res.status).toBe(200);
-      expect(res.body.data.lastSyncStatus).toBe('Success');
-      expect(res.body.data.lastSync).toBeDefined();
+      expect(res.status).toBe(501);
+      const after = await request(app).get(`/api/v1/payroll/payment-apps/${appId}`);
+      expect(after.body.data.lastSyncStatus).not.toBe('Success');
     });
   });
 

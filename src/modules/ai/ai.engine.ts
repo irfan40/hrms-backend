@@ -28,6 +28,17 @@ export interface IAIProvider {
   }>;
 }
 
+/** Maps a knowledge-base document category onto a chat answer category. */
+function categoryForKnowledge(category = ''): QueryCategory {
+  const c = category.toLowerCase();
+  if (c.includes('leave')) return 'Leave';
+  if (c.includes('compensation') || c.includes('payroll') || c.includes('benefit')) return 'Payroll';
+  if (c.includes('performance')) return 'Performance';
+  if (c.includes('onboarding')) return 'Onboarding';
+  if (c.includes('compliance') || c.includes('policy') || c.includes('statutory')) return 'Policy';
+  return 'General';
+}
+
 /**
  * Intelligent Native RAG & Domain AI Provider.
  * Integrates knowledge chunk retrieval (RAG) with real-time HRMS database records
@@ -46,17 +57,16 @@ export class HuremasoIntelligentRAGProvider implements IAIProvider {
   }> {
     const query = prompt.toLowerCase();
     const userId = context.userId || 'user-1';
-    const userName = context.userName || 'Sarah Joseph';
+    const userName = context.userName || '';
 
     // 1. Semantic RAG Search in Knowledge Base
     const ragResults = await aiRepository.searchKnowledgeChunks(prompt, 3);
     const citations = ragResults.map((r) => r.citation);
 
     // 2. Fetch Employee Live Context from HRMS models
-    const empContext = await aiRepository.getEmployeeContext(prompt, userId, userName);
-    const emp = empContext.employee || { name: userName, department: 'Engineering', jobTitle: 'Employee' };
+    const empContext = await aiRepository.getEmployeeContext(prompt, userId, userName, context.employeeId || '');
+    const emp = empContext.employee || { name: userName, department: '', jobTitle: '' };
     const leaveBal = empContext.leaveBalance;
-    const perf = empContext.performance;
 
     // ================= INTENT 1: LEAVE APPROVAL DRAFT OR TEMPLATES =================
     if (
@@ -64,7 +74,7 @@ export class HuremasoIntelligentRAGProvider implements IAIProvider {
       (query.includes('approval email') || query.includes('leave template'))
     ) {
       return {
-        text: `Here is an institutional Leave Approval email template aligned with HUREMASO HR standards:\n\n` +
+        text: `Here is a draft leave approval email to adapt:\n\n` +
           `Subject: Official Approval: Your Leave Request for [Start Date] - [End Date]\n\n` +
           `Dear [Employee Name],\n\n` +
           `Your leave application for the period [Start Date] to [End Date] has been approved by your department manager.\n\n` +
@@ -77,189 +87,75 @@ export class HuremasoIntelligentRAGProvider implements IAIProvider {
           `Wishing you a restful time off.\n\n` +
           `Best regards,\n` +
           `[Manager Name / HR Operations Lead]\n` +
-          `HUREMASO Global Technologies\n\n` +
-          `[Source: Engineering & Corporate Onboarding Guidebook — HR Letter & Memo Drafting Standard]`,
+          `[Company Name]`,
         category: 'Leave',
         isDraftTemplate: true,
         suggestedActions: ['Copy Template', 'Send via HR Letters', 'Modify Dates & Reason'],
-        citations: ['[Source: Engineering & Corporate Onboarding Guidebook — HR Letter & Memo Drafting Standard]'],
-      };
-    }
-
-    // ================= INTENT 2: MATERNITY & PATERNITY LEAVE POLICIES =================
-    if (query.includes('maternity') || query.includes('paternity') || query.includes('parental') || query.includes('adoption')) {
-      const topChunk = ragResults.find(
-        (r) => r.chunk.keywords.includes('maternity') || r.chunk.keywords.includes('paternity')
-      );
-      const citationStr = topChunk ? topChunk.citation : '[Source: HUREMASO Comprehensive Leave Policy — Statutory Maternity Leave Benefits]';
-
-      if (query.includes('maternity') && query.includes('paternity')) {
-        return {
-          text: `HUREMASO Maternity & Paternity Leave Policy Summary:\n\n` +
-            `• Statutory Maternity Leave: 26 weeks (182 calendar days) of 100% fully paid leave for eligible female employees as per statutory norms.\n` +
-            `• Paternity & Caregiver Leave: 2 weeks (10 working days) of fully paid leave availed consecutively or in two separate 1-week blocks within the first 6 months.\n` +
-            `• Phased Resumption: Flexible hybrid schedule or reduced hours option during the first 60 calendar days post-resumption.\n` +
-            `• Application Window: Apply through Self-Service at least 30 days in advance for maternity, and 14 days for paternity.\n\n` +
-            `${citationStr}`,
-          category: 'Leave',
-          isDraftTemplate: false,
-          suggestedActions: ['Apply for Maternity Leave', 'Apply for Paternity Leave', 'Download Leave Policy PDF'],
-          citations: [citationStr],
-        };
-      }
-
-      if (query.includes('paternity')) {
-        return {
-          text: `HUREMASO Paternity & Secondary Caregiver Leave Policy:\n\n` +
-            `• Entitlement: 2 weeks (10 working days) of 100% fully paid leave upon the birth or legal adoption of a child.\n` +
-            `• Flexibility: May be availed either consecutively or in two separate 1-week blocks within the first 6 months following childbirth/placement.\n` +
-            `• Application: Submit notification alongside birth certificate or legal adoption order via Self-Service > Leaves at least 14 days in advance.\n` +
-            `• Employee Context: Full-time employees in good standing are immediately eligible.\n\n` +
-            `${citationStr}`,
-          category: 'Leave',
-          isDraftTemplate: false,
-          suggestedActions: ['Apply for Paternity Leave', 'Download Leave Policy PDF', 'View Leave Balance'],
-          citations: [citationStr],
-        };
-      }
-
-      return {
-        text: `HUREMASO Statutory Maternity Leave Policy Summary:\n\n` +
-          `• Entitlement: 26 weeks (182 calendar days) of fully paid leave as mandated by the Maternity Benefit Act.\n` +
-          `• Eligibility: All eligible female staff with at least 80 working days completed in the preceding 12 months.\n` +
-          `• Phased Resumption: Flexible hybrid schedule or reduced hours option during the first 60 calendar days post-resumption.\n` +
-          `• Crèche & Nursing: On-site crèche support or corporate childcare stipend provided until child reaches 15 months.\n` +
-          `• Application Window: Submit medical certification through Self-Service at least 30 days prior to expected date.\n\n` +
-          `${citationStr}`,
-        category: 'Leave',
-        isDraftTemplate: false,
-        suggestedActions: ['Apply for Maternity Leave', 'Speak with HR Wellness Partner', 'Download Benefit Guide'],
-        citations: [citationStr],
       };
     }
 
     // ================= INTENT 3: GENERAL LEAVE BALANCE & PTO ENQUIRY =================
-    if (query.includes('leave') || query.includes('pto') || query.includes('vacation') || query.includes('balance') || query.includes('holiday')) {
-      const remainingPTO = leaveBal ? leaveBal.annualLeaveRemaining : 16;
-      const sickRemaining = leaveBal ? leaveBal.sickLeaveRemaining : 9;
+    const asksForBalance =
+      query.includes('balance') || query.includes('pto') || query.includes('days left') ||
+      query.includes('remaining') || (query.includes('how many') && query.includes('leave'));
+    if (asksForBalance) {
+      const balances: Array<{ leaveType: string; entitled: number; balance: number; pending: number }> =
+        Array.isArray(leaveBal) ? leaveBal : [];
+      const balanceLines = balances.length > 0
+        ? balances.map((b) => `• ${b.leaveType}: ${b.balance} of ${b.entitled} days available${b.pending ? ` (${b.pending} pending)` : ''}.`).join('\n')
+        : empContext.employee?.employeeId
+          ? '• No leave entitlements are recorded for you yet.'
+          : '• Your account is not linked to an employee record, so there is no leave balance to show.';
 
       return {
-        text: `Leave Entitlements & Live Balance for ${emp.name}:\n\n` +
-          `• Annual Paid Time Off (PTO): 20 days/year (accrued monthly).\n` +
-          `• Current Available Balance: ${remainingPTO} days remaining for 2026.\n` +
-          `• Sick & Medical Leave: 10 days/year (${sickRemaining} days remaining).\n` +
-          `• Rollover Limit: Up to 5 unused PTO days can be rolled over to 2027; excess days lapse on Dec 31.\n` +
-          `• Advance Notice: Planned leaves > 3 days require 3 business days manager pre-approval.\n\n` +
-          `[Source: HUREMASO Comprehensive Leave & Attendance Policy — Annual Leave & Paid Time Off]`,
+        text: `Leave balance for ${emp.name || 'you'}:\n\n` +
+          `${balanceLines}\n\n` +
+          `[Source: leave balances recorded in HRMS]`,
         category: 'Leave',
         isDraftTemplate: false,
-        suggestedActions: ['Apply for Leave', 'View Leave History', 'Holiday Calendar 2026'],
-        citations: ['[Source: HUREMASO Comprehensive Leave & Attendance Policy — Annual Leave & Paid Time Off]'],
-      };
-    }
-
-    // ================= INTENT 4: WORKING HOURS, ATTENDANCE & HYBRID WORK =================
-    if (query.includes('attendance') || query.includes('working hour') || query.includes('shift') || query.includes('hybrid') || query.includes('punch') || query.includes('wfh')) {
-      return {
-        text: `HUREMASO Working Hours & Attendance Policy:\n\n` +
-          `• Operating Hours: 09:30 AM – 06:30 PM (Monday to Friday).\n` +
-          `• Lunch Break: 45 minutes flexible between 12:30 PM and 02:30 PM.\n` +
-          `• Punch-In Grace Period: 15-minute grace period (up to 09:45 AM) before being logged as late arrival.\n` +
-          `• Hybrid Work Model: Up to 2 remote workdays (WFH) allowed per week with manager coordination.\n` +
-          `• Overtime Pay: 1.5x regular hourly base rate on normal days; 2.0x on designated company holidays.\n\n` +
-          `[Source: HUREMASO Comprehensive Leave & Attendance Policy — Core Hours, Attendance & Flexible Hybrid Work]`,
-        category: 'Policy',
-        isDraftTemplate: false,
-        suggestedActions: ['Punch In/Out Now', 'Request WFH Day', 'View Monthly Attendance Card'],
-        citations: ['[Source: HUREMASO Comprehensive Leave & Attendance Policy — Core Hours, Attendance & Flexible Hybrid Work]'],
+        suggestedActions: ['Apply for Leave', 'View Leave History'],
+        citations: ['[Source: leave balances recorded in HRMS]'],
       };
     }
 
     // ================= INTENT 5: TURNOVER, WORKFORCE ANALYTICS & RETENTION =================
     if (
       query.includes('turnover') ||
-      query.includes('sales') ||
-      query.includes('q3') ||
       query.includes('retention') ||
       query.includes('flight risk') ||
       query.includes('workforce')
     ) {
       const summary = await aiRepository.getWorkforceAnalyticsSummary();
+      const departments = Object.entries(summary.departmentRiskDistribution || {})
+        .map(([dept, c]) => `${dept} (${c.high} high, ${c.medium} medium)`)
+        .join(', ');
       return {
-        text: `Predictive Workforce & Turnover Analytics (Q3 Live Model):\n\n` +
-          `• Projected Q3 Turnover Rate: ${summary.projectedTurnoverRate}% (Industry benchmark is ${summary.industryTurnoverBenchmark}% — performing 58% better than market).\n` +
-          `• Retention Score: ${summary.retentionScore}% across evaluated headcount of ${summary.totalEmployeesEvaluated} active personnel.\n` +
-          `• Overall Workforce Health Index: ${summary.workforceHealthIndex} / 100 (Optimal engagement level).\n` +
-          `• Active Flight Risks: ${summary.highRiskCount} High Risk, ${summary.mediumRiskCount} Medium Risk.\n` +
-          `• Department Risk Breakdown: Engineering (1), Product Design (1), Recruitment (1), Sales (1).\n\n` +
-          `[Source: Autonomous Predictive Workforce Analytics Engine]`,
+        text: `Workforce retention from recorded flight-risk assessments:\n\n` +
+          `• Employees on record: ${summary.totalEmployeesEvaluated}.\n` +
+          `• Open flight risks: ${summary.highRiskCount} high, ${summary.mediumRiskCount} medium, ${summary.lowRiskCount} low.\n` +
+          `• Projected turnover from those risks: ${summary.projectedTurnoverRate}%.\n` +
+          `• By department: ${departments || 'no assessments recorded yet'}.\n\n` +
+          `[Source: flight-risk assessments recorded in HRMS]`,
         category: 'Performance',
         isDraftTemplate: false,
-        suggestedActions: ['View Flight Risk Matrix', 'Export Retention Report', 'Schedule Mitigation 1-on-1'],
-        citations: ['[Source: Autonomous Predictive Workforce Analytics Engine]'],
-      };
-    }
-
-    // ================= INTENT 6: BONUS & COMPENSATION ELIGIBILITY =================
-    if (query.includes('bonus') || query.includes('compensation') || query.includes('salary') || query.includes('payroll') || query.includes('increment')) {
-      const perfScore = perf ? perf.score : 4.2;
-      const perfTier = perf ? perf.tier : 'Top 10% Contributor';
-
-      return {
-        text: `Annual Performance Bonus Eligibility & Compensation Framework:\n\n` +
-          `1. Active Tenure Requirement: Minimum 6 consecutive months of active employment in the evaluation fiscal year.\n` +
-          `2. Performance Rating Benchmark: Overall rating of 4.0 or above on the annual 5-point appraisal scale.\n` +
-          `3. OKR/KPI Completion: At least 85% completion validated and approved by Department Head.\n` +
-          `4. Disbursement: Processed concurrently with the March monthly payroll cycle.\n\n` +
-          `Employee Snapshot for ${emp.name}:\n` +
-          `• Current Performance Rating: ${perfScore} / 5.0 (${perfTier}).\n` +
-          `• Bonus Eligibility Status: PRE-QUALIFIED based on current appraisal metrics.\n\n` +
-          `[Source: Compensation, Performance Bonus & Promotion Framework — Annual Performance Bonus Eligibility]`,
-        category: 'Payroll',
-        isDraftTemplate: false,
-        suggestedActions: ['View Appraisal Record', 'Check Payslip Breakdown', 'Schedule Compensation Review'],
-        citations: ['[Source: Compensation, Performance Bonus & Promotion Framework — Annual Performance Bonus Eligibility]'],
+        suggestedActions: ['View Flight Risk Matrix', 'Export Retention Report'],
+        citations: ['[Source: flight-risk assessments recorded in HRMS]'],
       };
     }
 
     // ================= INTENT 7: ONBOARDING CHECKLIST GENERATION =================
     if (query.includes('onboarding') || query.includes('checklist') || query.includes('new hire') || query.includes('orient')) {
       return {
-        text: `5-Step Senior Software Engineer Onboarding Framework:\n\n` +
+        text: `Draft onboarding checklist for a software engineer:\n\n` +
           `• Step 1 (Day 1): IT Hardware provisioning, secure YubiKey/MFA setup, and Google Workspace SSO activation.\n` +
           `• Step 2 (Day 2): GitHub Enterprise organization access, Docker devcontainer spinup, and AWS/GCP sandbox credentials.\n` +
           `• Step 3 (Week 1): Architecture Deep-Dive walkthrough with Engineering Tech Lead & review of system ADRs.\n` +
           `• Step 4 (Week 1): First 'Good-First-Issue' pull request written, tested, reviewed, and merged to develop branch.\n` +
           `• Step 5 (Day 30): 30-Day Check-in with People Partner and ongoing mentorship pairing via Inhouse Association.\n\n` +
-          `[Source: Engineering & Corporate Onboarding Guidebook — 5-Step Senior Software Engineer Onboarding Framework]`,
+          `This is a starting draft; adjust the steps to your team.`,
         category: 'Onboarding',
         isDraftTemplate: true,
         suggestedActions: ['Copy Checklist', 'Assign to New Hire', 'Create Onboarding Task'],
-        citations: ['[Source: Engineering & Corporate Onboarding Guidebook — 5-Step Senior Software Engineer Onboarding Framework]'],
-      };
-    }
-
-    // ================= INTENT 8: STATUTORY COMPLIANCE & POSH GUARDRAILS =================
-    if (
-      query.includes('compliance') ||
-      query.includes('posh') ||
-      query.includes('epf') ||
-      query.includes('esi') ||
-      query.includes('labour') ||
-      query.includes('audit') ||
-      query.includes('uae')
-    ) {
-      return {
-        text: `Automated Compliance & Statutory Audit Status:\n\n` +
-          `• POSH Act Guardrails: 100% Audit Ready. Active Internal Committee (IC) constituted with external presiding officer; confidential channel posh@huremaso.com active.\n` +
-          `• Statutory EPF & ESI: Fully reconciled. Monthly 12% matching contributions deposited by 15th with automated ECR challans.\n` +
-          `• UAE Borderless Operations: Full compliance with Federal Decree-Law No. 33 of 2021 (WPS electronic wage disbursal, EOSG gratuity accruals, health coverage).\n` +
-          `• Continuous Audit Readiness: 100% readiness score with 0 active statutory discrepancies across employee registers.\n\n` +
-          `[Source: Statutory Labour Guardrails, POSH & Borderless Compliance (2026)]`,
-        category: 'Policy',
-        isDraftTemplate: false,
-        suggestedActions: ['Run Live Audit Scan', 'Download Audit Certificate', 'View POSH Committee Roster'],
-        citations: ['[Source: Statutory Labour Guardrails, POSH & Borderless Compliance (2026)]'],
       };
     }
 
@@ -267,36 +163,26 @@ export class HuremasoIntelligentRAGProvider implements IAIProvider {
     if (ragResults.length > 0 && ragResults[0].score >= 20) {
       const best = ragResults[0];
       return {
-        text: `Based on HUREMASO Official Policy Records:\n\n` +
+        text: `From your company policy documents:\n\n` +
           `### ${best.chunk.sectionHeader}\n` +
           `${best.chunk.content}\n\n` +
           `Relevant Knowledge Excerpt:\n` +
           `${best.citation}`,
-        category: (best.chunk.category.split(' ')[0] as QueryCategory) || 'General',
+        category: categoryForKnowledge(best.chunk.category),
         isDraftTemplate: false,
         suggestedActions: ['View Complete Document', 'Ask Follow-up Question', 'Download PDF'],
         citations: [best.citation],
       };
     }
 
-    // ================= DEFAULT COMPREHENSIVE RESPONSE =================
+    // ================= DEFAULT RESPONSE =================
     return {
-      text: `Hello ${emp.name}! I am your HUREMASO AI Assistant, fully integrated with company policies and your employee records.\n\n` +
-        `Here are topics you can ask me about right now:\n` +
-        `• 📜 Company Policies: Leave balances, maternity & paternity benefits, hybrid work, and attendance rules.\n` +
-        `• 💰 Compensation & Payroll: Bonus eligibility criteria, appraisal scoring, and promotion progression tracks.\n` +
-        `• 📝 Institutional Drafts: Generate leave approvals, experience letters, or engineer onboarding checklists.\n` +
-        `• 📊 Workforce Analytics: Real-time team turnover forecasts, flight risks, and department retention radar.\n` +
-        `• 🛡️ Borderless Compliance: Statutory POSH guidelines, PF/ESI reconciliations, and UAE labour requirements.\n\n` +
-        `Feel free to type any specific question or click one of the suggested actions below!`,
+      text: `I could not find an answer to that in your company's policy documents or HR records.\n\n` +
+        `You can ask about your leave balance, flight-risk and retention figures, or policies that HR has added to the knowledge base. ` +
+        `I can also draft a leave approval email or an onboarding checklist.`,
       category: 'General',
       isDraftTemplate: false,
-      suggestedActions: [
-        'Check Leave Balance',
-        'Draft a Leave Approval email',
-        'Analyze Q3 Sales department turnover',
-        'Check Bonus eligibility rules',
-      ],
+      suggestedActions: ['Check Leave Balance', 'Draft a Leave Approval email', 'Show workforce retention'],
       citations: citations.length > 0 ? citations : undefined,
     };
   }
@@ -307,8 +193,12 @@ export class HuremasoIntelligentRAGProvider implements IAIProvider {
     indicators: Array<{ factor: string; weight: number; description?: string }>;
     recommendedActions: string[];
   }> {
-    const tenureMonths = Number(employeeData.tenureMonths || 24);
-    const appraisalScore = Number(employeeData.appraisalScore || 3.5);
+    // A factor that was not supplied is not scored, rather than assumed.
+    const tenureMonths = Number(employeeData.tenureMonths || 0);
+    const appraisalScore =
+      employeeData.appraisalScore === undefined || employeeData.appraisalScore === null || employeeData.appraisalScore === ''
+        ? null
+        : Number(employeeData.appraisalScore);
     const overtimeHours = Number(employeeData.overtimeHours || 0);
 
     const indicators: Array<{ factor: string; weight: number; description?: string }> = [];
@@ -323,14 +213,14 @@ export class HuremasoIntelligentRAGProvider implements IAIProvider {
       });
     }
 
-    if (appraisalScore < 3.2) {
+    if (appraisalScore !== null && appraisalScore < 3.2) {
       score += 30;
       indicators.push({
         factor: 'Appraisal Engagement Dip (< 3.2 / 5.0 score)',
         weight: 35,
         description: 'Drop in peer sentiment and performance ratings recorded during last cycle.',
       });
-    } else if (appraisalScore >= 4.5 && tenureMonths >= 24) {
+    } else if (appraisalScore !== null && appraisalScore >= 4.5 && tenureMonths >= 24) {
       score += 15;
       indicators.push({
         factor: 'Top-tier Contributor Poaching Risk',
@@ -386,6 +276,9 @@ export class HuremasoIntelligentRAGProvider implements IAIProvider {
  * External LLM Provider: Google Gemini API
  * Connects when GEMINI_API_KEY / GOOGLE_API_KEY is present in environment.
  */
+/** Gemini model id; override with GEMINI_MODEL. */
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').replace(/[^A-Za-z0-9._-]/g, '');
+
 export class GoogleGeminiAIProvider implements IAIProvider {
   private apiKey: string;
   private fallbackProvider: HuremasoIntelligentRAGProvider;
@@ -401,15 +294,15 @@ export class GoogleGeminiAIProvider implements IAIProvider {
     }
     try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash?key=${this.apiKey}`,
-        { method: 'GET' }
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}`,
+        { method: 'GET', headers: { 'x-goog-api-key': this.apiKey }, signal: AbortSignal.timeout(8000) }
       );
       if (response.ok) {
-        return { connected: true, model: 'gemini-1.5-flash' };
+        return { connected: true, model: GEMINI_MODEL };
       }
-      return { connected: false, model: 'gemini-1.5-flash', error: `HTTP ${response.status}: ${response.statusText}` };
+      return { connected: false, model: GEMINI_MODEL, error: `HTTP ${response.status}: ${response.statusText}` };
     } catch (err: any) {
-      return { connected: false, model: 'gemini-1.5-flash', error: err.message };
+      return { connected: false, model: GEMINI_MODEL, error: err.message };
     }
   }
 
@@ -432,23 +325,26 @@ export class GoogleGeminiAIProvider implements IAIProvider {
       const citations = ragResults.map((r) => r.citation);
       const ragContext = ragResults.map((r) => `${r.citation}:\n${r.chunk.content}`).join('\n\n');
 
-      const systemPrompt = `You are HUREMASO AI, the official intelligent HR assistant for HUREMASO Global Technologies.
-Use the following official knowledge base excerpts to answer accurately:
+      const systemPrompt = `You are the HR assistant in HUREMASO, an HR management system.
+Answer only from these excerpts of the company's own policy documents and the user context below.
+If they do not answer the question, say that the policy is not in the knowledge base. Never invent policies, figures or compliance status.
+Excerpts:
 ${ragContext}
 
 User context: ${JSON.stringify(context)}
 Query: ${prompt}
 
-Always provide clear, professional, policy-accurate answers with source citations. If drafting an email or checklist, provide a ready-to-copy template.`;
+Cite the excerpt you used. If drafting an email or checklist, provide a ready-to-copy template with placeholders for details you do not know.`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${this.apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          // Key in a header, never in the URL (URLs end up in proxy and access logs).
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
           body: JSON.stringify({
             contents: [{ parts: [{ text: systemPrompt }] }],
           }),

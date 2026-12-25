@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { TimesheetModel } from '../timesheet/timesheet.model';
 import { AttendanceModel } from '../attendance/attendance.model';
 import { EmployeeModel } from '../../employee/employee.model';
@@ -39,7 +40,7 @@ export class TimeReportService {
 
     if (params.projectName) {
       matchQuery.$or = [
-        { 'rows.projectName': { $regex: params.projectName, $options: 'i' } },
+        { 'rows.projectName': { $regex: escapeRegex(String(params.projectName)), $options: 'i' } },
       ];
     }
 
@@ -105,18 +106,18 @@ export class TimeReportService {
       entriesCount: p.entriesCount,
     }));
 
-    // If no dynamic timesheets match, fetch known projects from DB to give useful report
+    // With no matching timesheets, list known projects with zero logged time
     if (projectList.length === 0) {
       const knownProjects: any[] = await ProjectRecordModel.find();
       knownProjects.forEach((proj) => {
         projectList.push({
-          projectName: proj.project || proj.name || 'Default Project',
-          totalHours: 120,
-          approvedHours: 110,
-          contributorCount: (proj.members && proj.members.length) || 3,
-          contributors: ['Sarah Jenkins', 'Alex Rivera'],
-          activities: { Development: 80, Design: 30, Testing: 10 },
-          entriesCount: 15,
+          projectName: proj.project || proj.name || '',
+          totalHours: 0,
+          approvedHours: 0,
+          contributorCount: (proj.members && proj.members.length) || 0,
+          contributors: [],
+          activities: {},
+          entriesCount: 0,
         });
       });
     }
@@ -136,7 +137,7 @@ export class TimeReportService {
     }
 
     if (params.employeeName) {
-      matchQuery.employeeName = { $regex: params.employeeName, $options: 'i' };
+      matchQuery.employeeName = { $regex: escapeRegex(String(params.employeeName)), $options: 'i' };
     }
 
     const timesheets = await TimesheetModel.find(matchQuery).populate('employeeId');
@@ -208,22 +209,22 @@ export class TimeReportService {
     const empQuery: any = {};
     if (params.employeeName) {
       empQuery.$or = [
-        { firstName: { $regex: params.employeeName, $options: 'i' } },
-        { lastName: { $regex: params.employeeName, $options: 'i' } },
-        { name: { $regex: params.employeeName, $options: 'i' } },
+        { firstName: { $regex: escapeRegex(String(params.employeeName)), $options: 'i' } },
+        { lastName: { $regex: escapeRegex(String(params.employeeName)), $options: 'i' } },
+        { name: { $regex: escapeRegex(String(params.employeeName)), $options: 'i' } },
       ];
     }
     if (params.jobTitle) {
-      empQuery.jobTitle = { $regex: params.jobTitle, $options: 'i' };
+      empQuery.jobTitle = { $regex: escapeRegex(String(params.jobTitle)), $options: 'i' };
     }
     if (params.subUnit) {
       empQuery.$or = [
-        { department: { $regex: params.subUnit, $options: 'i' } },
-        { subUnit: { $regex: params.subUnit, $options: 'i' } },
+        { department: { $regex: escapeRegex(String(params.subUnit)), $options: 'i' } },
+        { subUnit: { $regex: escapeRegex(String(params.subUnit)), $options: 'i' } },
       ];
     }
     if (params.employmentStatus) {
-      empQuery.employmentStatus = { $regex: params.employmentStatus, $options: 'i' };
+      empQuery.employmentStatus = { $regex: escapeRegex(String(params.employmentStatus)), $options: 'i' };
     }
 
     const employees: any[] = await EmployeeModel.find(empQuery);

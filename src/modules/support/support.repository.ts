@@ -1,4 +1,4 @@
-import { FilterQuery, isValidObjectId } from 'mongoose';
+import { QueryFilter, isValidObjectId } from 'mongoose';
 import {
   SupportTicketModel,
   SupportMaintenanceModel,
@@ -25,11 +25,12 @@ import {
   ISupportAgentDocument,
   MiscRequestSummaryCounts,
 } from './support.types';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class SupportRepository {
   // ================= 1. TICKETS DATA ACCESS =================
 
-  async findTickets(filter: FilterQuery<ISupportTicketDocument>, skip: number, limit: number) {
+  async findTickets(filter: QueryFilter<ISupportTicketDocument>, skip: number, limit: number) {
     const [total, records] = await Promise.all([
       SupportTicketModel.countDocuments(filter),
       SupportTicketModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -113,7 +114,7 @@ export class SupportRepository {
     );
   }
 
-  async countTickets(filter: FilterQuery<ISupportTicketDocument> = {}) {
+  async countTickets(filter: QueryFilter<ISupportTicketDocument> = {}) {
     return SupportTicketModel.countDocuments(filter);
   }
 
@@ -140,7 +141,7 @@ export class SupportRepository {
 
   // ================= 2. MAINTENANCE DATA ACCESS =================
 
-  async findMaintenanceRequests(filter: FilterQuery<ISupportMaintenanceDocument>, skip: number, limit: number) {
+  async findMaintenanceRequests(filter: QueryFilter<ISupportMaintenanceDocument>, skip: number, limit: number) {
     const [total, records] = await Promise.all([
       SupportMaintenanceModel.countDocuments(filter),
       SupportMaintenanceModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -170,7 +171,7 @@ export class SupportRepository {
 
   // ================= 3. HELP / KB DATA ACCESS =================
 
-  async findHelpArticles(filter: FilterQuery<ISupportHelpArticleDocument>, skip: number, limit: number) {
+  async findHelpArticles(filter: QueryFilter<ISupportHelpArticleDocument>, skip: number, limit: number) {
     const [total, records] = await Promise.all([
       SupportHelpArticleModel.countDocuments(filter),
       SupportHelpArticleModel.find(filter).sort({ helpfulVotes: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -238,7 +239,7 @@ export class SupportRepository {
 
   // ================= 4. CONTACT INQUIRIES DATA ACCESS =================
 
-  async findContactRequests(filter: FilterQuery<ISupportContactRequestDocument>, skip: number, limit: number) {
+  async findContactRequests(filter: QueryFilter<ISupportContactRequestDocument>, skip: number, limit: number) {
     const [total, records] = await Promise.all([
       SupportContactRequestModel.countDocuments(filter),
       SupportContactRequestModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -265,7 +266,7 @@ export class SupportRepository {
   // ================= 5. MISCELLANEOUS REQUESTS DATA ACCESS =================
 
   async findMiscellaneousRequests(
-    filter: FilterQuery<IMiscellaneousRequestDocument>,
+    filter: QueryFilter<IMiscellaneousRequestDocument>,
     skip: number = 0,
     limit: number = 50,
     sortField: string = 'createdAt',
@@ -310,14 +311,14 @@ export class SupportRepository {
   ): Promise<IMiscellaneousRequestDocument | null> {
     const isObjectId = id.match(/^[0-9a-fA-F]{24}$/);
     if (isObjectId) {
-      const updated = await MiscellaneousRequestModel.findByIdAndUpdate(
+      const updated = await MiscellaneousRequestModel.findByIdAndUpdate<IMiscellaneousRequestDocument>(
         id,
         { $set: data },
         { new: true, runValidators: true }
       );
       if (updated) return updated;
     }
-    return MiscellaneousRequestModel.findOneAndUpdate(
+    return MiscellaneousRequestModel.findOneAndUpdate<IMiscellaneousRequestDocument>(
       { requestId: id },
       { $set: data },
       { new: true, runValidators: true }
@@ -334,7 +335,7 @@ export class SupportRepository {
     return !!deletedByReqId;
   }
 
-  async countMiscellaneousRequests(filter: FilterQuery<IMiscellaneousRequestDocument> = {}): Promise<number> {
+  async countMiscellaneousRequests(filter: QueryFilter<IMiscellaneousRequestDocument> = {}): Promise<number> {
     return MiscellaneousRequestModel.countDocuments(filter);
   }
 
@@ -357,7 +358,7 @@ export class SupportRepository {
   ): Promise<IMiscellaneousRequestDocument | null> {
     const isObjectId = id.match(/^[0-9a-fA-F]{24}$/);
     const query = isObjectId ? { _id: id } : { requestId: id };
-    return MiscellaneousRequestModel.findOneAndUpdate(
+    return MiscellaneousRequestModel.findOneAndUpdate<IMiscellaneousRequestDocument>(
       query,
       { $push: { auditHistory: entry } },
       { new: true }
@@ -365,6 +366,7 @@ export class SupportRepository {
   }
 
   async seedMiscellaneousDefaultsIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await MiscellaneousRequestModel.countDocuments();
     if (count === 0) {
       const initialRequests = [

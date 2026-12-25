@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid MongoDB ObjectId');
 
@@ -27,7 +28,7 @@ export const createInterviewSchema = z.object({
   notes: z.string().optional().default(''),
 });
 
-export const updateInterviewSchema = createInterviewSchema.partial();
+export const updateInterviewSchema = partialUpdate(createInterviewSchema);
 
 export const createFeedbackSchema = z.object({
   interviewId: objectIdSchema.optional().nullable(),
@@ -49,4 +50,4 @@ export const createFeedbackSchema = z.object({
   comments: z.string().optional().default(''),
 });
 
-export const updateFeedbackSchema = createFeedbackSchema.partial();
+export const updateFeedbackSchema = partialUpdate(createFeedbackSchema);

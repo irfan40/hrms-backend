@@ -103,10 +103,10 @@ export class EmployeeConfigService {
           lastName: record.lastName,
           name,
           email: record.email.toLowerCase(),
-          department: record.department || 'Software',
-          jobTitle: record.jobTitle || 'Engineering',
-          location: record.location || 'Kochi',
-          gender: record.gender || 'Female',
+          department: record.department || '',
+          jobTitle: record.jobTitle || '',
+          location: record.location || '',
+          gender: record.gender || '',
           dob: record.dob || '',
         });
         importedCount++;

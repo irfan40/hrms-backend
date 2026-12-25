@@ -227,7 +227,7 @@ const SupportMaintenanceSchema = new Schema<ISupportMaintenanceDocument>(
     },
     targetUptime: {
       type: String,
-      default: '99.9%',
+      default: '',
     },
     resolutionNotes: {
       type: String,
@@ -626,7 +626,7 @@ const MiscellaneousRequestSchema = new Schema<IMiscellaneousRequestDocument>(
   }
 );
 
-MiscellaneousRequestSchema.pre('save', function (next) {
+MiscellaneousRequestSchema.pre('save', function () {
   if (!this.name && this.employee) this.name = this.employee;
   if (!this.employee && this.name) this.employee = this.name;
   if (!this.dept && this.department) this.dept = this.department;
@@ -647,7 +647,6 @@ MiscellaneousRequestSchema.pre('save', function (next) {
       },
     ];
   }
-  next();
 });
 
 MiscellaneousRequestSchema.index({ status: 1, priority: 1, department: 1, requestType: 1 });

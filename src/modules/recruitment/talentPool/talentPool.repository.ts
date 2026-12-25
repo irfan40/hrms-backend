@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { TalentPoolModel } from './talentPool.model';
 import {
   ITalentPoolDocument,
@@ -54,19 +55,19 @@ export class TalentPoolRepository {
 
     if (params.search) {
       query.$or = [
-        { name: { $regex: params.search, $options: 'i' } },
-        { description: { $regex: params.search, $options: 'i' } },
-        { department: { $regex: params.search, $options: 'i' } },
-        { tags: { $in: [new RegExp(params.search, 'i')] } },
+        { name: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { description: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { tags: { $in: [new RegExp(escapeRegex(String(params.search)), 'i')] } },
       ];
     }
 
     if (params.department) {
-      query.department = { $regex: params.department, $options: 'i' };
+      query.department = { $regex: escapeRegex(String(params.department)), $options: 'i' };
     }
 
     if (params.tag) {
-      query.tags = { $in: [new RegExp(params.tag, 'i')] };
+      query.tags = { $in: [new RegExp(escapeRegex(String(params.tag)), 'i')] };
     }
 
     if (params.status) {

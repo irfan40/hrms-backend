@@ -1,3 +1,5 @@
+import { uniqueRef } from '../../../common/utils/uniqueRef';
+import { escapeRegex } from '../../../common/utils/regex';
 import { timePayrollRepository, TimePayrollRepository } from './timePayroll.repository';
 import { CreateTimePayrollDTO, ITimePayroll, ITimePayrollDocument, ITimePayrollSummary, TimePayrollQueryParams } from './timePayroll.types';
 import { EmployeeModel } from '../../employee/employee.model';
@@ -33,11 +35,11 @@ export class TimePayrollService {
   async createTimePayroll(dto: CreateTimePayrollDTO): Promise<ITimePayroll> {
     let recordId = dto.recordId;
     if (!recordId) {
-      recordId = `TP-${Math.floor(100 + Math.random() * 900)}`;
+      recordId = uniqueRef('TP');
     }
 
     let employeeName = dto.name;
-    let dept = dto.dept || 'Operations';
+    let dept = dto.dept || '';
     if (dto.employeeId) {
       const emp: any = await EmployeeModel.findById(dto.employeeId);
       if (emp) {
@@ -50,10 +52,9 @@ export class TimePayrollService {
     const overtimeAmount = dto.overtimeAmount ?? 0;
     const lopDeductions = dto.lopDeductions ?? 0;
     
-    // Net adjustment calculation: (daysPresent * 150) + shiftAllowance + overtime - lop
-    const baseDaily = 150;
-    const netAmount = (dto.daysPresent * baseDaily) + shiftAllowanceAmount + overtimeAmount - lopDeductions;
-    const netAdjustment = dto.netAdjustment || `+$${netAmount.toLocaleString('en-US')}`;
+    // Time-based adjustment only: allowances and overtime less loss-of-pay. Base salary lives in payroll records.
+    const netAmount = dto.netAdjustmentAmount ?? shiftAllowanceAmount + overtimeAmount - lopDeductions;
+    const netAdjustment = dto.netAdjustment || `${netAmount >= 0 ? '+' : '-'}$${Math.abs(netAmount).toLocaleString('en-US')}`;
 
     const data: Partial<ITimePayrollDocument> = {
       recordId,
@@ -71,7 +72,7 @@ export class TimePayrollService {
       lopDeductions,
       netAdjustment,
       netAdjustmentAmount: netAmount,
-      status: dto.status || 'Processed',
+      status: dto.status || 'Draft',
       notes: dto.notes,
     };
 
@@ -88,8 +89,7 @@ export class TimePayrollService {
     const overtimeAmount = dto.overtimeAmount ?? existing.overtimeAmount ?? 0;
     const lopDeductions = dto.lopDeductions ?? existing.lopDeductions ?? 0;
 
-    const baseDaily = 150;
-    const netAmount = (daysPresent * baseDaily) + shiftAllowanceAmount + overtimeAmount - lopDeductions;
+    const netAmount = dto.netAdjustmentAmount ?? shiftAllowanceAmount + overtimeAmount - lopDeductions;
 
     const updateData: Partial<ITimePayrollDocument> = {
       ...dto,
@@ -98,7 +98,7 @@ export class TimePayrollService {
       shiftAllowanceAmount,
       overtimeAmount,
       lopDeductions,
-      netAdjustment: dto.netAdjustment || `+$${netAmount.toLocaleString('en-US')}`,
+      netAdjustment: dto.netAdjustment || `${netAmount >= 0 ? '+' : '-'}$${Math.abs(netAmount).toLocaleString('en-US')}`,
       netAdjustmentAmount: netAmount,
     };
 
@@ -120,19 +120,19 @@ export class TimePayrollService {
     for (const emp of employees) {
       const empId = emp._id.toString();
       const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.name;
-      const dept = emp.department || 'Operations';
+      const dept = emp.department || '';
 
       // Count attendance in this month
       const attendanceCount = await AttendanceModel.countDocuments({
         employeeId: empId,
-        date: { $regex: `^${targetMonth}` },
+        date: { $regex: `^${escapeRegex(String(targetMonth))}` },
         status: 'Present',
       });
 
       // Find overtime in this month
       const overtimes = await OvertimeModel.find({
         employeeId: empId,
-        date: { $regex: `^${targetMonth}` },
+        date: { $regex: `^${escapeRegex(String(targetMonth))}` },
         status: 'Approved',
       });
 
@@ -143,10 +143,10 @@ export class TimePayrollService {
         totalOtPayout += ot.amount || 0;
       });
 
-      const daysPresent = attendanceCount > 0 ? attendanceCount : 22;
-      const shiftAllowanceAmount = 200;
-      const basicDaily = 150;
-      const netAmount = Math.round((daysPresent * basicDaily) + shiftAllowanceAmount + totalOtPayout);
+      // Only what the records support: attended days and approved overtime. Allowances are entered per record.
+      const daysPresent = attendanceCount;
+      const shiftAllowanceAmount = 0;
+      const netAmount = Math.round(totalOtPayout * 100) / 100;
 
       const record = await this.createTimePayroll({
         employeeId: empId,
@@ -154,14 +154,14 @@ export class TimePayrollService {
         dept,
         month: targetMonth,
         daysPresent,
-        paidLeave: 1,
+        paidLeave: 0,
         shiftAllowance: `$${shiftAllowanceAmount}`,
         shiftAllowanceAmount,
         overtimeHours: totalOtHours,
         overtimeAmount: totalOtPayout,
         netAdjustment: `+$${netAmount.toLocaleString('en-US')}`,
         netAdjustmentAmount: netAmount,
-        status: 'Processed',
+        status: 'Draft',
       });
 
       createdRecords.push(record);

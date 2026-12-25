@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { leaveService, LeaveService } from './leave.service';
+import { leaveService, LeaveService, LeaveActor } from './leave.service';
 import { sendResponse } from '../../../common/utils/apiResponse';
 import {
   createLeaveRequestSchema,
@@ -13,6 +13,13 @@ import {
   mongoIdSchema,
 } from './leave.validator';
 
+const actorOf = (req: Request): LeaveActor => ({
+  id: req.user?.id,
+  name: req.user?.name,
+  role: req.user?.role,
+  employeeId: req.user?.employeeId,
+});
+
 export class LeaveController {
   constructor(private service: LeaveService = leaveService) {}
 
@@ -20,7 +27,7 @@ export class LeaveController {
   createRequest = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const validated = createLeaveRequestSchema.parse(req.body);
-      const result = await this.service.createRequest(validated);
+      const result = await this.service.createRequest(validated, actorOf(req));
       sendResponse({
         res,
         statusCode: 201,
@@ -34,7 +41,7 @@ export class LeaveController {
 
   getRequests = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.service.getRequests(req.query);
+      const result = await this.service.getRequests(req.query, actorOf(req));
       sendResponse({
         res,
         statusCode: 200,
@@ -49,7 +56,7 @@ export class LeaveController {
     try {
       const id = mongoIdSchema.parse(req.params.id);
       const validated = updateLeaveRequestStatusSchema.parse(req.body);
-      const result = await this.service.updateRequestStatus(id, validated.status, validated.comments);
+      const result = await this.service.updateRequestStatus(id, validated.status, validated.comments, actorOf(req));
       sendResponse({
         res,
         statusCode: 200,
@@ -64,7 +71,7 @@ export class LeaveController {
   assignLeave = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const validated = assignLeaveSchema.parse(req.body);
-      const result = await this.service.assignLeave(validated);
+      const result = await this.service.assignLeave(validated, actorOf(req));
       sendResponse({
         res,
         statusCode: 201,
@@ -80,7 +87,7 @@ export class LeaveController {
   getBalances = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const employeeName = req.query.employeeName as string | undefined;
-      const result = await this.service.getBalances(employeeName);
+      const result = await this.service.getBalances(employeeName, actorOf(req));
       sendResponse({
         res,
         statusCode: 200,
@@ -95,7 +102,7 @@ export class LeaveController {
   addEntitlement = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const validated = addEntitlementSchema.parse(req.body);
-      const result = await this.service.addEntitlement(validated);
+      const result = await this.service.addEntitlement(validated, actorOf(req));
       sendResponse({
         res,
         statusCode: 201,

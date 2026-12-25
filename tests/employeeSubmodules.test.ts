@@ -195,13 +195,38 @@ describe('Employee Management Submodules Integration Tests', () => {
       expect(res.body.data.length).toBeGreaterThanOrEqual(1);
     });
 
-    it('should approve employee request', async () => {
+    it('edits a pending request', async () => {
+      const res = await request(app).put(`/api/v1/employee-requests/${createdReqId}`).send({ amount: '1,750' });
+      expect(res.status).toBe(200);
+      expect(res.body.data.amount).toBe('1,750');
+    });
+
+    it('should approve employee request, recording the signed-in approver', async () => {
       const res = await request(app)
         .patch(`/api/v1/employee-requests/${createdReqId}/status`)
         .send({ status: 'Approved', approver: 'HR Manager' });
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe('Approved');
-      expect(res.body.data.approver).toBe('HR Manager');
+      expect(res.body.data.approver).toBe('Test Admin'); // from the session, not the body
+    });
+
+    it('refuses to re-decide or edit a decided request', async () => {
+      const again = await request(app).patch(`/api/v1/employee-requests/${createdReqId}/status`).send({ status: 'Rejected' });
+      expect(again.status).toBe(409);
+      const edit = await request(app).put(`/api/v1/employee-requests/${createdReqId}`).send({ amount: '9,999' });
+      expect(edit.status).toBe(409);
+    });
+
+    it('summarises requests by status and type', async () => {
+      const res = await request(app).get('/api/v1/employee-requests/stats/summary');
+      expect(res.status).toBe(200);
+      expect(res.body.data.byStatus.Approved).toBeGreaterThanOrEqual(1);
+      expect(res.body.data.byType['Training Course Payment']).toBeGreaterThanOrEqual(1);
+    });
+
+    it('deletes a request', async () => {
+      expect((await request(app).delete(`/api/v1/employee-requests/${createdReqId}`)).status).toBe(200);
+      expect((await request(app).get(`/api/v1/employee-requests/${createdReqId}`)).status).toBe(404);
     });
   });
 
@@ -429,11 +454,11 @@ describe('Employee Management Submodules Integration Tests', () => {
       expect(listRes.body.data.length).toBeGreaterThanOrEqual(1);
     });
 
-    it('should get appraisal AI summary metrics', async () => {
+    it('should get the appraisal summary computed from stored appraisals', async () => {
       const res = await request(app).get('/api/v1/performance/appraisal/summary');
       expect(res.status).toBe(200);
-      expect(res.body.data.evaluationScore).toBeDefined();
-      expect(res.body.data.skillGaps.length).toBeGreaterThan(0);
+      expect(typeof res.body.data.totalAppraisals).toBe('number');
+      expect(typeof res.body.data.averageAiScore).toBe('number');
     });
   });
 
@@ -452,10 +477,29 @@ describe('Employee Management Submodules Integration Tests', () => {
       expect(Array.isArray(res.body.data)).toBe(true);
     });
 
-    it('should get predictive analytics', async () => {
+    it('reports predictive analytics as unavailable rather than inventing it', async () => {
       const res = await request(app).get('/api/v1/employee-reports/predictive-analytics');
       expect(res.status).toBe(200);
-      expect(res.body.data.flightRiskTier).toBeDefined();
+      expect(res.body.data.available).toBe(false);
+      expect(res.body.data.projectedSkillGaps).toEqual([]);
+    });
+
+    it('serves the overview the reports page uses, computed from employee records', async () => {
+      const res = await request(app).get('/api/v1/employee-reports/overview');
+      expect(res.status).toBe(200);
+      const total = await EmployeeModel.countDocuments({});
+      expect(res.body.data.headcount.totalEmployees).toBe(total);
+      expect(res.body.data.headcount.activeEmployees + res.body.data.headcount.terminatedEmployees).toBe(total);
+      expect(typeof res.body.data.turnover.turnoverRatePercent).toBe('number');
+      expect(res.body.data.generatedAt).toBeDefined();
+    });
+
+    it('serves headcount, turnover and custom reports with only allow-listed fields', async () => {
+      expect((await request(app).get('/api/v1/employee-reports/headcount?department=Engineering')).status).toBe(200);
+      expect((await request(app).get('/api/v1/employee-reports/turnover?year=2026')).body.data.year).toBe(2026);
+      const custom = await request(app).post('/api/v1/employee-reports/custom').send({ fields: ['name', 'passwordHash', 'dob'] });
+      expect(custom.status).toBe(200);
+      expect(custom.body.data.fields).toEqual(['name']);
     });
   });
 });

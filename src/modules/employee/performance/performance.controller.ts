@@ -85,19 +85,6 @@ export class PerformanceController {
     }
   };
 
-  // Appraisal Summary
-  getAppraisalSummary = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const result = await this.service.getAppraisalSummary();
-      sendResponse({
-        res,
-        statusCode: 200,
-        data: result,
-      });
-    } catch (err) {
-      next(err);
-    }
-  };
 }
 
 export const performanceController = new PerformanceController();

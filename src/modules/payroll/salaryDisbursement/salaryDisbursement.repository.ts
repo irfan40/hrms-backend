@@ -1,6 +1,7 @@
 import { SalaryDisbursementModel } from './salaryDisbursement.model';
 import { ISalaryDisbursementDocument, SalaryDisbursementQueryParams, DisbursementSummary } from '../payroll.types';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class SalaryDisbursementRepository {
   async create(data: Partial<ISalaryDisbursementDocument>): Promise<ISalaryDisbursementDocument> {
@@ -13,7 +14,7 @@ export class SalaryDisbursementRepository {
   }
 
   async update(id: string, data: Partial<ISalaryDisbursementDocument>): Promise<ISalaryDisbursementDocument | null> {
-    return SalaryDisbursementModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return SalaryDisbursementModel.findByIdAndUpdate<ISalaryDisbursementDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<ISalaryDisbursementDocument | null> {
@@ -97,6 +98,7 @@ export class SalaryDisbursementRepository {
   }
 
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await SalaryDisbursementModel.countDocuments();
     if (count > 0) return;
 

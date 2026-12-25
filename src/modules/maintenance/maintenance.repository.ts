@@ -1,4 +1,5 @@
-import { FilterQuery } from 'mongoose';
+import { escapeRegex } from '../../common/utils/regex';
+import { QueryFilter } from 'mongoose';
 import {
   MaintenanceTicketModel,
   HuremasoMaintenanceLogModel,
@@ -27,7 +28,7 @@ export class MaintenanceRepository {
   // ================= 1. ACTIVE SUPPORT TICKETS =================
 
   async findTickets(
-    filter: FilterQuery<IMaintenanceTicketDocument>,
+    filter: QueryFilter<IMaintenanceTicketDocument>,
     skip: number,
     limit: number,
     sortField: string = 'createdAt',
@@ -65,8 +66,8 @@ export class MaintenanceRepository {
 
   async findOpenTicketByTitleAndRequester(title: string, requesterName: string) {
     return this.ticketModel.findOne({
-      title: { $regex: `^${title.trim()}$`, $options: 'i' },
-      requesterName: { $regex: `^${requesterName.trim()}$`, $options: 'i' },
+      title: { $regex: `^${escapeRegex(String(title.trim()))}$`, $options: 'i' },
+      requesterName: { $regex: `^${escapeRegex(String(requesterName.trim()))}$`, $options: 'i' },
       status: { $in: ['Open', 'In Progress', 'Pending', 'On Hold'] },
     });
   }
@@ -127,14 +128,14 @@ export class MaintenanceRepository {
     return this.ticketModel.findOneAndDelete(query);
   }
 
-  async countTickets(filter: FilterQuery<IMaintenanceTicketDocument> = {}) {
+  async countTickets(filter: QueryFilter<IMaintenanceTicketDocument> = {}) {
     return this.ticketModel.countDocuments(filter);
   }
 
   // ================= 2. HUREMASO MAINTENANCE LOGS =================
 
   async findHuremasoLogs(
-    filter: FilterQuery<IHuremasoMaintenanceLogDocument>,
+    filter: QueryFilter<IHuremasoMaintenanceLogDocument>,
     skip: number,
     limit: number,
     sortField: string = 'createdAt',
@@ -208,7 +209,7 @@ export class MaintenanceRepository {
     return this.logModel.findByIdAndDelete(decoded);
   }
 
-  async countHuremasoLogs(filter: FilterQuery<IHuremasoMaintenanceLogDocument> = {}) {
+  async countHuremasoLogs(filter: QueryFilter<IHuremasoMaintenanceLogDocument> = {}) {
     return this.logModel.countDocuments(filter);
   }
 

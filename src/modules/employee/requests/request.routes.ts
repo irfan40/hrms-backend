@@ -8,9 +8,13 @@ router
   .post(employeeRequestController.createRequest)
   .get(employeeRequestController.getRequests);
 
+router.get('/stats/summary', employeeRequestController.getSummaryStats);
+
 router
   .route('/:id')
-  .get(employeeRequestController.getRequestById);
+  .get(employeeRequestController.getRequestById)
+  .put(employeeRequestController.updateRequest)
+  .delete(employeeRequestController.deleteRequest);
 
 router
   .route('/:id/status')

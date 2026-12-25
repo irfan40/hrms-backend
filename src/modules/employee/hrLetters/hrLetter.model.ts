@@ -35,10 +35,9 @@ const LetterTemplateSchema = new Schema<ILetterTemplate>(
   }
 );
 
-LetterTemplateSchema.pre('save', function (next) {
+LetterTemplateSchema.pre('save', function () {
   if (!this.body && this.message) this.body = this.message;
   if (!this.message && this.body) this.message = this.body;
-  next();
 });
 
 const HrCommunicationSchema = new Schema<IHrCommunication>(
@@ -125,7 +124,7 @@ const HrCommunicationSchema = new Schema<IHrCommunication>(
   }
 );
 
-HrCommunicationSchema.pre('save', function (next) {
+HrCommunicationSchema.pre('save', function () {
   const currentYear = new Date().getFullYear();
   const randSeq = Math.floor(1000 + Math.random() * 9000);
 
@@ -156,7 +155,6 @@ HrCommunicationSchema.pre('save', function (next) {
     this.publishedBy = this.author || 'HR Management';
   }
 
-  next();
 });
 
 const IssuedLetterSchema = new Schema<IIssuedLetter>(
@@ -202,7 +200,7 @@ const IssuedLetterSchema = new Schema<IIssuedLetter>(
   }
 );
 
-IssuedLetterSchema.pre('save', async function (next) {
+IssuedLetterSchema.pre('save', async function () {
   const currentYear = new Date().getFullYear();
   const randSeq = Math.floor(1000 + Math.random() * 9000);
 
@@ -231,7 +229,6 @@ IssuedLetterSchema.pre('save', async function (next) {
     }
   }
 
-  next();
 });
 
 export const LetterTemplateModel = mongoose.model<ILetterTemplate>('LetterTemplate', LetterTemplateSchema);

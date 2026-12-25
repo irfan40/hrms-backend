@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import mongoose from 'mongoose';
 import { hrLetterRepository, HrLetterRepository } from './hrLetter.repository';
 import { EmployeeModel } from '../employee.model';
@@ -297,12 +298,13 @@ export class HrLetterService {
 
     if (payload.replacements) {
       for (const [k, v] of Object.entries(payload.replacements)) {
-        replacements[`\\{\\{${k}\\}\\}`] = v;
-        replacements[`\\[${k}\\]`] = v;
+        replacements[`\\{\\{${escapeRegex(k)}\\}\\}`] = v;
+        replacements[`\\[${escapeRegex(k)}\\]`] = v;
       }
     }
 
     for (const [pattern, val] of Object.entries(replacements)) {
+      // Keys below are already regex-escaped patterns.
       const regex = new RegExp(pattern, 'g');
       templateSubject = templateSubject.replace(regex, val);
       templateBody = templateBody.replace(regex, val);

@@ -40,7 +40,7 @@ export class EventService {
         allocated: data.budget.allocated,
         spent: data.budget.spent || 0,
         status: data.budget.status || 'Approved',
-        owner: data.organizer || 'Sarah Joseph',
+        owner: data.organizer || '',
       }).catch(() => null);
     }
     return event;

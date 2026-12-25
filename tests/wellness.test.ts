@@ -2,6 +2,10 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { config } from '../src/common/config/env';
+
+// These suites exercise the sample-data seeders, which only run in demo mode.
+config.ENABLE_DEMO_SEED = true;
 
 let mongoServer: MongoMemoryServer;
 const TEST_EMP_ID = 'EMP-TEST-999';
@@ -608,5 +612,32 @@ describe('HUREMASO Employee Wellness & Development Integration Tests', () => {
       expect(res.body.data.activeInsurancePoliciesCount).toBeGreaterThanOrEqual(0);
       expect(res.body.data.activeFlexibleSchedulesCount).toBeGreaterThanOrEqual(0);
     });
+  });
+});
+
+describe('wellness records are private to the employee and HR', () => {
+  const { rawRequest, bearer } = require('./setup/authedSupertest');
+  const ess = (employeeId?: string) => bearer({ role: 'ESS', employeeId });
+
+  it('lets an employee read their own health record', async () => {
+    const res = await rawRequest(app).get('/api/v1/wellness/health/EMP-OWN-1').set('Authorization', ess('EMP-OWN-1'));
+    expect(res.status).not.toBe(403);
+  });
+
+  it("refuses a colleague's health record", async () => {
+    const res = await rawRequest(app).get('/api/v1/wellness/health/EMP-OTHER-9').set('Authorization', ess('EMP-OWN-1'));
+    expect(res.status).toBe(403);
+  });
+
+  it('refuses listing everyone to a manager or employee', async () => {
+    for (const role of ['ESS', 'Manager'] as const) {
+      const res = await rawRequest(app).get('/api/v1/wellness/financial-incentives').set('Authorization', bearer({ role }));
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it('still lets HR list them', async () => {
+    const res = await rawRequest(app).get('/api/v1/wellness/health').set('Authorization', bearer({ role: 'HR' }));
+    expect(res.status).toBe(200);
   });
 });

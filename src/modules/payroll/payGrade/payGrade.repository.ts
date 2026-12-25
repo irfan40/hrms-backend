@@ -1,6 +1,7 @@
 import { PayGradeModel } from './payGrade.model';
 import { IPayGradeDocument, CreatePayGradeDTO, UpdatePayGradeDTO } from '../payroll.types';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class PayGradeRepository {
   async create(data: CreatePayGradeDTO): Promise<IPayGradeDocument> {
@@ -17,7 +18,7 @@ export class PayGradeRepository {
   }
 
   async update(id: string, data: UpdatePayGradeDTO): Promise<IPayGradeDocument | null> {
-    return PayGradeModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return PayGradeModel.findByIdAndUpdate<IPayGradeDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<IPayGradeDocument | null> {
@@ -50,6 +51,7 @@ export class PayGradeRepository {
   }
 
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await PayGradeModel.countDocuments();
     if (count > 0) return;
 

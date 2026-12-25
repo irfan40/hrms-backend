@@ -57,6 +57,10 @@ export interface ILeaveRequest extends Document {
   status: LeaveRequestStatus;
   comments: string;
   dateRequested: string;
+  requestedBy?: string;
+  decidedBy?: string;
+  decidedByName?: string;
+  decidedAt?: Date;
 }
 
 export interface ILeaveBalance {

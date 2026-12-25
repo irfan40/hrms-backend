@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../common/utils/regex';
 import { aiRepository, AIRepository } from './ai.repository';
 import { aiProvider, IAIProvider } from './ai.engine';
 import {
@@ -50,11 +51,11 @@ export class AIService {
     limit?: number;
   }): Promise<{ flightRisks: IFlightRiskDocument[]; pagination: { page: number; limit: number; total: number; totalPages: number } }> {
     const filter: Record<string, any> = {};
-    if (params.department) filter.department = { $regex: new RegExp(params.department, 'i') };
+    if (params.department) filter.department = { $regex: new RegExp(escapeRegex(String(params.department)), 'i') };
     if (params.riskLevel) filter.riskLevel = params.riskLevel;
     if (params.status) filter.status = params.status;
     if (params.search) {
-      const q = new RegExp(params.search, 'i');
+      const q = new RegExp(escapeRegex(String(params.search)), 'i');
       filter.$or = [{ employeeName: q }, { department: q }, { jobTitle: q }];
     }
 
@@ -177,7 +178,7 @@ export class AIService {
   async getConversation(
     conversationId = 'default-chat',
     userId = 'user-1',
-    userName = 'Sarah Joseph',
+    userName = '',
     userRole = 'Admin'
   ): Promise<IAIConversationDocument> {
     const existing = await this.repository.getConversation(conversationId);
@@ -188,7 +189,7 @@ export class AIService {
   }
 
   async sendChatMessage(
-    input: SendChatMessageInput,
+    input: SendChatMessageInput & { employeeId?: string },
     userRole = 'Admin'
   ): Promise<{
     conversation: IAIConversationDocument;
@@ -222,6 +223,7 @@ export class AIService {
     const aiResult = await this.provider.generateChatResponse(input.message, {
       userId: input.userId,
       userName: input.userName,
+      employeeId: input.employeeId || '',
     });
 
     const aiMsgId = `ai-${Date.now() + 1}`;
@@ -297,7 +299,7 @@ export class AIService {
     if (params.category) filter.category = params.category;
     if (params.status) filter.status = params.status;
     if (params.search) {
-      const q = new RegExp(params.search, 'i');
+      const q = new RegExp(escapeRegex(String(params.search)), 'i');
       filter.$or = [{ title: q }, { jurisdiction: q }, { description: q }];
     }
 

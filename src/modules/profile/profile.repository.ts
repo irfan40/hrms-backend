@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import { UserModel } from '../admin/user/user.model';
 import {
   UserProfileModel,
   UserPreferencesModel,
@@ -20,43 +22,6 @@ const DEFAULT_HELP_ARTICLES = [
   { id: 'h_5', title: 'Manage notification preferences', category: 'Account' },
 ];
 
-const SEED_NOTIFICATIONS = [
-  {
-    userId: 'default',
-    title: 'Welcome to HRMS!',
-    message: 'Your account has been set up. Explore the features available to you.',
-    type: 'success' as const,
-    isRead: false,
-  },
-  {
-    userId: 'default',
-    title: 'Leave Request Approved',
-    message: 'Your annual leave request for Oct 1–3 has been approved by your manager.',
-    type: 'success' as const,
-    isRead: false,
-  },
-  {
-    userId: 'default',
-    title: 'Payroll Processed',
-    message: 'Your September payroll has been processed. View your payslip now.',
-    type: 'info' as const,
-    isRead: false,
-  },
-  {
-    userId: 'default',
-    title: 'Performance Review Due',
-    message: 'Your Q3 performance self-review is due by October 15th.',
-    type: 'warning' as const,
-    isRead: false,
-  },
-  {
-    userId: 'default',
-    title: 'Document Expiring Soon',
-    message: 'Your work permit expires in 30 days. Please submit a renewal request.',
-    type: 'warning' as const,
-    isRead: true,
-  },
-];
 
 export class ProfileRepository {
   // ─── Profile ─────────────────────────────────────────────────────────────
@@ -64,7 +29,16 @@ export class ProfileRepository {
   async getProfile(userId = 'default') {
     let doc = await UserProfileModel.findOne({ userId });
     if (!doc) {
-      doc = await UserProfileModel.create({ userId });
+      // First visit: start from the account's real name and email, never placeholder data.
+      const user = mongoose.isValidObjectId(userId) ? await UserModel.findById(userId).lean() : null;
+      const name = user?.empName || user?.username || 'User';
+      doc = await UserProfileModel.create({
+        userId,
+        name,
+        email: user?.email || '',
+        avatarText: name.trim().charAt(0).toUpperCase(),
+        passwordLastChanged: user?.passwordChangedAt ? new Date(user.passwordChangedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
+      });
     }
     return doc;
   }
@@ -167,7 +141,8 @@ export class ProfileRepository {
   // ─── Storage (derived – static for now) ──────────────────────────────────
 
   getStorageUsage() {
-    return { usedGb: 0.68, totalGb: 15, usedPercentage: 4 };
+    // File storage is not metered yet; report that honestly instead of a made-up figure.
+    return { usedGb: 0, totalGb: 0, usedPercentage: 0, tracked: false };
   }
 
   // ─── Help Articles ────────────────────────────────────────────────────────
@@ -179,11 +154,6 @@ export class ProfileRepository {
   // ─── User Bell Notifications ──────────────────────────────────────────────
 
   async getNotifications(userId = 'default') {
-    const count = await UserNotificationModel.countDocuments({ userId });
-    if (count === 0) {
-      // Seed initial notifications for new users
-      await UserNotificationModel.insertMany(SEED_NOTIFICATIONS);
-    }
     const notifications = await UserNotificationModel.find({ userId }).sort({ createdAt: -1 }).limit(50);
     const unreadCount = await UserNotificationModel.countDocuments({ userId, isRead: false });
     return { notifications, unreadCount };

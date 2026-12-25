@@ -1,14 +1,19 @@
 import mongoose from 'mongoose';
 import { config } from './env';
+import { logger } from '../utils/logger';
+
+/** Hides credentials in a MongoDB URI before it is logged. */
+const redactUri = (uri: string): string => uri.replace(/\/\/([^@/]+)@/, '//***@');
+
 
 export const connectDB = async (uri?: string): Promise<typeof mongoose> => {
   const dbUri = uri || config.MONGODB_URI;
   try {
-    const conn = await mongoose.connect(dbUri);
-    console.log(`[MongoDB] Connected: ${conn.connection.host}:${conn.connection.port}`);
+    const conn = await mongoose.connect(dbUri, { serverSelectionTimeoutMS: 10_000 });
+    logger.info('mongodb_connected', { host: conn.connection.host, port: conn.connection.port, db: conn.connection.name });
     return conn;
   } catch (error) {
-    console.error(`[MongoDB] Connection failed to ${dbUri}:`, error);
+    logger.error('mongodb_connection_failed', { uri: redactUri(dbUri), error: (error as Error).message });
     throw error;
   }
 };
@@ -16,6 +21,6 @@ export const connectDB = async (uri?: string): Promise<typeof mongoose> => {
 export const disconnectDB = async (): Promise<void> => {
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
-    console.log('[MongoDB] Disconnected');
+    logger.info('mongodb_disconnected');
   }
 };

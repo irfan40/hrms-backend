@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { ReplacementModel } from './replacement.model';
 import { IReplacementDocument, ReplacementQueryParams, IReplacementMetrics } from './replacement.types';
 
@@ -27,10 +28,10 @@ export class ReplacementRepository {
 
     if (params.search) {
       query.$or = [
-        { originalEmployeeName: { $regex: params.search, $options: 'i' } },
-        { substituteEmployeeName: { $regex: params.search, $options: 'i' } },
-        { department: { $regex: params.search, $options: 'i' } },
-        { reason: { $regex: params.search, $options: 'i' } },
+        { originalEmployeeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { substituteEmployeeName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { reason: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -43,7 +44,7 @@ export class ReplacementRepository {
     }
 
     if (params.department) {
-      query.department = { $regex: params.department, $options: 'i' };
+      query.department = { $regex: escapeRegex(String(params.department)), $options: 'i' };
     }
 
     if (params.status) {
@@ -89,10 +90,10 @@ export class ReplacementRepository {
     });
 
     const total = all.length;
-    const coverage = total > 0 ? ((activeReplacementShifts / total) * 100).toFixed(1) : '98.4';
+    const coverage = total > 0 ? ((activeReplacementShifts / total) * 100).toFixed(1) : '0.0';
 
     return {
-      activeReplacementShifts: activeReplacementShifts || 24,
+      activeReplacementShifts,
       pendingShiftSwaps,
       rosterCoverageRate: `${coverage}%`,
     };

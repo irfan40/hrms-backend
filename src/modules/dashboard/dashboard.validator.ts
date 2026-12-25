@@ -25,7 +25,8 @@ export const buzzQuerySchema = z.object({
 });
 
 export const createBuzzPostSchema = z.object({
-  author: z.string().min(1, 'Author is required'),
+  // Ignored: the server sets author and authorId from the session.
+  author: z.string().optional(),
   authorId: z.string().optional(),
   avatar: z.string().optional(),
   title: z.string().optional(),

@@ -1,9 +1,11 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { leaveSalaryRepository, LeaveSalaryRepository } from './leaveSalary.repository';
 import { CreateLeaveSalaryDTO, ILeaveSalary, ILeaveSalaryDocument, ILeaveSalaryMetrics, LeaveSalaryQueryParams, LeaveSalaryStatus } from './leaveSalary.types';
 import { EmployeeModel } from '../../employee/employee.model';
 import { LeaveEntitlementModel } from '../../employee/leave/leave.model';
 import { NotificationService } from '../../notification/notification.service';
 import { NotificationChannel, RecipientType, NotificationStatus } from '../../notification/notification.types';
+import { AppError } from '../../../common/errors/AppError';
 
 export class LeaveSalaryService {
   private repository: LeaveSalaryRepository;
@@ -31,11 +33,10 @@ export class LeaveSalaryService {
     return this.repository.getMetrics();
   }
 
-  async calculateEncashment(employeeId?: string, daysEncashing = 0, leaveType = 'Annual Leave') {
-    let employeeName = 'Employee';
-    let department = 'Operations';
-    const dailyRate = 125.0;
-    let availableBalance = 24;
+  async calculateEncashment(employeeId?: string, daysEncashing = 0, leaveType = 'Annual Leave', dailyRate = 0) {
+    let employeeName = '';
+    let department = '';
+    let availableBalance = 0;
 
     if (employeeId) {
       const emp: any = await EmployeeModel.findById(employeeId);
@@ -47,14 +48,14 @@ export class LeaveSalaryService {
       // Check leave entitlement if exists
       const ent = await LeaveEntitlementModel.findOne({
         $or: [{ employeeId }, { employeeRef: employeeId }],
-        leaveType: { $regex: leaveType, $options: 'i' },
+        leaveType: { $regex: escapeRegex(String(leaveType)), $options: 'i' },
       });
       if (ent) {
-        availableBalance = ent.days || availableBalance;
+        availableBalance = ent.days || 0;
       }
     }
 
-    const totalValuation = Number((daysEncashing * dailyRate).toFixed(2));
+    const totalValuation = Number((daysEncashing * (Number(dailyRate) || 0)).toFixed(2));
 
     return {
       employeeId,
@@ -73,10 +74,12 @@ export class LeaveSalaryService {
   }
 
   async createLeaveSalary(dto: CreateLeaveSalaryDTO): Promise<ILeaveSalary> {
+    if (!dto.employeeId) throw new AppError('employeeId is required', 400);
+    if (!(Number(dto.dailyRate) > 0)) throw new AppError('dailyRate is required', 400);
     let employeeName = dto.employeeName;
-    let department = dto.department || 'Operations';
-    const dailyRate = dto.dailyRate || 125.0;
-    let availableBalance = dto.availableBalance ?? 24;
+    let department = dto.department || '';
+    const dailyRate = Number(dto.dailyRate);
+    let availableBalance = dto.availableBalance ?? 0;
 
     if (dto.employeeId) {
       const emp: any = await EmployeeModel.findById(dto.employeeId);
@@ -93,7 +96,7 @@ export class LeaveSalaryService {
           $or: [{ employeeId: dto.employeeId }, { employeeRef: dto.employeeId }],
         });
         if (ent) {
-          availableBalance = ent.days || availableBalance;
+          availableBalance = ent.days || 0;
         }
       }
     }
@@ -102,9 +105,9 @@ export class LeaveSalaryService {
 
     const data: Partial<ILeaveSalaryDocument> = {
       employeeId: dto.employeeId as any,
-      employeeName: employeeName || 'Employee',
+      employeeName: employeeName || '',
       department,
-      leaveType: dto.leaveType || 'Annual Leave',
+      leaveType: dto.leaveType,
       availableBalance,
       availableBalanceText: `${availableBalance} Days Available`,
       daysEncashing: dto.daysEncashing,

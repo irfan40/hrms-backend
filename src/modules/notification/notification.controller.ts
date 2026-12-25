@@ -1,3 +1,4 @@
+import { AppError } from '../../common/errors/AppError';
 import { Request, Response, NextFunction } from 'express';
 import { notificationService, NotificationService } from './notification.service';
 import { sendResponse } from '../../common/utils/apiResponse';
@@ -9,6 +10,23 @@ import {
   recipientsQuerySchema,
 } from './notification.validator';
 import { NotificationChannel } from './notification.types';
+
+
+/**
+ * The inbox a request reads or marks. Everyone gets their own (linked employee, else their user id);
+ * only Admin and HR may name another recipient, e.g. to investigate a delivery problem.
+ */
+const canInspectOthers = (req: Request) => req.user?.role === 'Admin' || req.user?.role === 'HR';
+const inboxOwner = (req: Request, requested: unknown): string => {
+  if (canInspectOthers(req) && typeof requested === 'string' && requested.trim()) return requested.trim();
+  const own = req.user?.employeeId || req.user?.id;
+  if (!own) throw AppError.unauthorized('Sign in to read notifications');
+  return own;
+};
+const inboxEmail = (req: Request): string | undefined => {
+  if (canInspectOthers(req) && typeof req.query.email === 'string' && req.query.email) return req.query.email;
+  return req.user?.email || undefined;
+};
 
 export class NotificationController {
   constructor(private service: NotificationService = notificationService) {}
@@ -140,8 +158,8 @@ export class NotificationController {
   // In-app Employee Notifications endpoints
   getMyNotifications = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const employeeId = (req.query.employeeId as string) || (req.user as any)?.employeeId || (req.user as any)?.id || 'default';
-      const email = (req.query.email as string) || (req.user as any)?.email;
+      const employeeId = inboxOwner(req, req.query.employeeId);
+      const email = inboxEmail(req);
       const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 20;
 
@@ -167,8 +185,8 @@ export class NotificationController {
 
   getUnreadCount = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const employeeId = (req.query.employeeId as string) || (req.user as any)?.employeeId || (req.user as any)?.id || 'default';
-      const email = (req.query.email as string) || (req.user as any)?.email;
+      const employeeId = inboxOwner(req, req.query.employeeId);
+      const email = inboxEmail(req);
       const result = await this.service.getEmployeeInAppNotifications(employeeId, email, 1, 1);
       sendResponse({
         res,
@@ -183,7 +201,7 @@ export class NotificationController {
   markRead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { id } = notificationIdParamSchema.parse(req.params);
-      const recipientId = (req.body.recipientId as string) || (req.user as any)?.employeeId || (req.user as any)?.id || 'default';
+      const recipientId = inboxOwner(req, req.body?.recipientId);
       const updated = await this.service.markNotificationAsRead(id, recipientId);
       sendResponse({
         res,
@@ -198,7 +216,7 @@ export class NotificationController {
 
   markAllRead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const recipientId = (req.body.recipientId as string) || (req.user as any)?.employeeId || (req.user as any)?.id || 'default';
+      const recipientId = inboxOwner(req, req.body?.recipientId);
       const count = await this.service.markAllNotificationsAsRead(recipientId);
       sendResponse({
         res,

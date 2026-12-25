@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().min(1, 'ID is required');
 
@@ -25,7 +26,7 @@ export const createOnboardingCandidateSchema = z.object({
   managerName: z.string().optional(),
 });
 
-export const updateOnboardingCandidateSchema = createOnboardingCandidateSchema.partial();
+export const updateOnboardingCandidateSchema = partialUpdate(createOnboardingCandidateSchema);
 
 export const updateVerificationSchema = z.object({
   checkType: z.enum(['legal', 'pcc', 'immigration', 'biometrics', 'credentials', 'digital', 'postHire']),

@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
 export const updateConfigurationSchema = z.object({
-  emailConfig: z.record(z.any()).optional(),
-  emailSubscriptions: z.record(z.any()).optional(),
-  localization: z.record(z.any()).optional(),
-  modules: z.record(z.any()).optional(),
-  socialAuth: z.record(z.any()).optional(),
+  emailConfig: z.record(z.string(), z.any()).optional(),
+  emailSubscriptions: z.record(z.string(), z.any()).optional(),
+  localization: z.record(z.string(), z.any()).optional(),
+  modules: z.record(z.string(), z.any()).optional(),
+  socialAuth: z.record(z.string(), z.any()).optional(),
   oauthClients: z.any().optional(),
-  ldapAuth: z.record(z.any()).optional(),
+  ldapAuth: z.record(z.string(), z.any()).optional(),
 });
 
 export const testEmailSchema = z.object({

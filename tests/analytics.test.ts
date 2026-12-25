@@ -15,6 +15,7 @@ import { EmployeeAppUserModel } from '../src/modules/employeeApp/employeeApp.mod
 import { FinancialIncentiveModel } from '../src/modules/wellness/wellness.model';
 import { CompanyEventModel } from '../src/modules/events/event.model';
 import { NotificationModel } from '../src/modules/notification/notification.model';
+import { NotificationChannel, NotificationStatus, RecipientType } from '../src/modules/notification/notification.types';
 import { EmployeeRecognitionModel } from '../src/modules/analytics/recognition.model';
 
 let mongoServer: MongoMemoryServer;
@@ -343,20 +344,20 @@ describe('Reporting & Analytics Comprehensive Test Suite', () => {
     // 13. Seed Notifications
     await NotificationModel.create([
       {
-        channel: 'EMAIL',
+        channel: NotificationChannel.EMAIL,
         subject: 'Q2 Performance Appraisals Cycle Now Live',
         message: 'All employees please complete peer reviews',
         recipients: 'All Active Staff',
-        recipientType: 'ALL_EMPLOYEES',
-        status: 'SENT',
+        recipientType: RecipientType.ALL_EMPLOYEES,
+        status: NotificationStatus.SENT,
       },
       {
-        channel: 'SMS',
+        channel: NotificationChannel.SMS,
         subject: 'Reminder: Submit Timesheets by Friday 5PM',
         message: 'Weekly timesheet submission deadline reminder',
         recipients: 'All Active Staff',
-        recipientType: 'ALL_EMPLOYEES',
-        status: 'SENT',
+        recipientType: RecipientType.ALL_EMPLOYEES,
+        status: NotificationStatus.SENT,
       },
     ]);
   });

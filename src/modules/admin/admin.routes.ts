@@ -9,12 +9,24 @@ import configRoutes from './config/config.routes';
 import { jobConfigController } from './jobConfig/jobConfig.controller';
 
 import { purgeAdminRecords } from './purge.service';
+import { config } from '../../common/config/env';
+import { AppError } from '../../common/errors/AppError';
+import { auditLog, actorFrom } from '../../common/audit/audit.service';
 
 const router = Router();
 
-const handlePurge = async (_req: any, res: any, next: any) => {
+// Destructive: disabled unless ENABLE_DATA_PURGE=true; Admin role is enforced in routes/index.ts;
+// the caller must also confirm explicitly.
+const handlePurge = async (req: any, res: any, next: any) => {
   try {
+    if (!config.ENABLE_DATA_PURGE) {
+      throw new AppError('Data purge is disabled on this server', 403);
+    }
+    if (req.body?.confirm !== 'PURGE_ADMIN_DATA') {
+      throw AppError.badRequest('Send { "confirm": "PURGE_ADMIN_DATA" } to confirm this destructive action');
+    }
     const result = await purgeAdminRecords();
+    await auditLog({ actor: actorFrom(req), action: 'admin.purge', entity: 'Admin', meta: result as any });
     return res.status(200).json({ success: true, ...result });
   } catch (err) {
     return next(err);

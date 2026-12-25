@@ -35,53 +35,86 @@ import aiRoutes from '../modules/ai/ai.routes';
 import dashboardRoutes from '../modules/dashboard/dashboard.routes';
 import profileRoutes from '../modules/profile/profile.routes';
 
+import authRoutes from '../modules/auth/auth.routes';
+import auditRoutes from '../common/audit/audit.routes';
+import { requireRole, routePolicy } from '../common/middlewares/authMiddleware';
+import { auditMutations } from '../common/audit/audit.service';
+import { Role } from '../common/auth/token';
+
 const router = Router();
 
+// Role groups. Admin passes every policy implicitly.
+const HR: Role[] = ['HR'];
+const HR_MGR: Role[] = ['HR', 'Manager'];
+const EVERYONE: Role[] = ['HR', 'Manager', 'ESS'];
+
+/**
+ * read: roles allowed GET/HEAD; write: roles allowed every method.
+ * Modules that do not yet scope records to the signed-in employee are closed to ESS.
+ */
+const mount = (paths: string[], policy: { read: Role[]; write: Role[] }, handler: Router, entity: string) => {
+  for (const p of paths) router.use(p, routePolicy(policy), auditMutations(entity), handler);
+};
+
+// Public: health. Authentication endpoints (login is public, the rest need a session).
 router.use('/', healthRoutes);
-router.use('/api/v1/dashboard', dashboardRoutes);
-router.use('/api/v1/dashboards', dashboardRoutes);
-router.use('/api/v1/notifications', notificationRoutes);
-router.use('/api/v1/admin', adminRoutes);
-router.use('/api/v1/employees/config', employeeConfigRoutes);
-router.use('/api/v1/employees/reports', employeeReportRoutes);
-router.use('/api/v1/employees', employeeRoutes);
-router.use('/api/v1/leave', leaveRoutes);
-router.use('/api/v1/employee-requests', employeeRequestRoutes);
-router.use('/api/v1/employee-documents', employeeDocumentRoutes);
-router.use('/api/v1/hr-letters', hrLetterRoutes);
-router.use('/api/v1/projects', projectRoutes);
-router.use('/api/v1/legal', legalRoutes);
-router.use('/api/v1/employee-config', employeeConfigRoutes);
-router.use('/api/v1/mass-messages', massMessageRoutes);
-router.use('/api/v1/performance-appraisal', performanceAppraisalRoutes);
-router.use('/api/v1/performance-appraisals', performanceAppraisalRoutes);
-router.use('/api/v1/performance', performanceMasterRoutes);
-router.use('/api/v1/employee-reports', employeeReportRoutes);
-router.use('/api/v1/recruitment', recruitmentRoutes);
-router.use('/api/v1/onboarding', onboardingRoutes);
-router.use('/api/v1/offboarding', offboardingRoutes);
-router.use('/api/v1/events', eventRoutes);
-router.use('/api/v1/time', timeRoutes);
-router.use('/api/v1/calendar', calendarRoutes);
-router.use('/api/v1/notes', notesRoutes);
-router.use('/api/v1/tasks', tasksRoutes);
-router.use('/api/v1/payroll', payrollRoutes);
-router.use('/api/v1/employee-app', employeeAppRoutes);
-router.use('/api/v1/wellness', wellnessRoutes);
-router.use('/api/v1/analytics', analyticsRoutes);
-router.use('/api/v1/reports', reportsRouter);
-router.use('/api/v1/reporting', analyticsRoutes);
-router.use('/api/v1/support', supportRoutes);
-router.use('/api/v1/miscellaneous-requests', supportRoutes);
-router.use('/api/v1/support-requests', supportRoutes);
-router.use('/api/v1/maintenance', maintenanceRoutes);
-router.use('/api/v1/association', associationRoutes);
-router.use('/api/v1/associations', associationRoutes);
-router.use('/api/v1/ai', aiRoutes);
-router.use('/api/v1/huremaso-ai', aiRoutes);
+router.use('/api/v1/auth', authRoutes);
 router.use('/api/v1/profile', profileRoutes);
 
+// Administration: user accounts, audit log and data purge are Admin-only.
+router.use('/api/v1/admin/users', requireRole(), auditMutations('user'));
+router.use('/api/v1/admin/audit-logs', requireRole(), auditRoutes);
+router.use('/api/v1/admin/purge-admin-data', requireRole());
+// System configuration holds mail, LDAP and OAuth credentials: Admin-only, reads included.
+router.use('/api/v1/admin/configuration', requireRole());
+mount(['/api/v1/admin'], { read: EVERYONE, write: HR }, adminRoutes, 'admin');
+
+mount(['/api/v1/dashboard', '/api/v1/dashboards'], { read: EVERYONE, write: EVERYONE }, dashboardRoutes, 'dashboard'); // per-route guards inside
+// Everyone reaches their own inbox (/my-notifications); the router guards the HR-only endpoints.
+mount(['/api/v1/notifications'], { read: EVERYONE, write: EVERYONE }, notificationRoutes, 'notification');
+
+// Employee records and related HR data
+mount(['/api/v1/employees/config', '/api/v1/employee-config'], { read: HR_MGR, write: HR }, employeeConfigRoutes, 'employee_config');
+mount(['/api/v1/employees/reports', '/api/v1/employee-reports'], { read: HR_MGR, write: HR }, employeeReportRoutes, 'employee_report');
+mount(['/api/v1/employees'], { read: HR_MGR, write: HR }, employeeRoutes, 'employee');
+// Leave scopes ESS users to their own records inside the module.
+mount(['/api/v1/leave'], { read: EVERYONE, write: EVERYONE }, leaveRoutes, 'leave');
+mount(['/api/v1/employee-requests'], { read: HR_MGR, write: HR }, employeeRequestRoutes, 'employee_request');
+mount(['/api/v1/employee-documents'], { read: HR_MGR, write: HR }, employeeDocumentRoutes, 'employee_document');
+mount(['/api/v1/hr-letters'], { read: HR_MGR, write: HR }, hrLetterRoutes, 'hr_letter');
+mount(['/api/v1/projects'], { read: EVERYONE, write: HR_MGR }, projectRoutes, 'project');
+mount(['/api/v1/legal'], { read: HR, write: HR }, legalRoutes, 'legal');
+mount(['/api/v1/mass-messages'], { read: HR_MGR, write: HR }, massMessageRoutes, 'mass_message');
+mount(['/api/v1/performance-appraisal', '/api/v1/performance-appraisals'], { read: HR_MGR, write: HR_MGR }, performanceAppraisalRoutes, 'performance');
+mount(['/api/v1/performance'], { read: HR_MGR, write: HR_MGR }, performanceMasterRoutes, 'performance');
+
+// Talent lifecycle
+mount(['/api/v1/recruitment'], { read: HR_MGR, write: HR }, recruitmentRoutes, 'recruitment');
+mount(['/api/v1/onboarding'], { read: HR_MGR, write: HR }, onboardingRoutes, 'onboarding');
+mount(['/api/v1/offboarding'], { read: HR_MGR, write: HR }, offboardingRoutes, 'offboarding');
+
+// Time, payroll and benefits
+mount(['/api/v1/time'], { read: HR_MGR, write: HR_MGR }, timeRoutes, 'time');
+mount(['/api/v1/payroll'], { read: HR, write: HR }, payrollRoutes, 'payroll');
+mount(['/api/v1/wellness'], { read: EVERYONE, write: HR }, wellnessRoutes, 'wellness');
+
+// Collaboration
+mount(['/api/v1/events'], { read: EVERYONE, write: HR }, eventRoutes, 'event');
+mount(['/api/v1/calendar'], { read: EVERYONE, write: HR_MGR }, calendarRoutes, 'calendar');
+mount(['/api/v1/notes'], { read: HR_MGR, write: HR_MGR }, notesRoutes, 'note');
+mount(['/api/v1/tasks'], { read: HR_MGR, write: HR_MGR }, tasksRoutes, 'task');
+mount(['/api/v1/employee-app'], { read: HR, write: HR }, employeeAppRoutes, 'employee_app');
+
+// Analytics and reporting
+mount(['/api/v1/analytics', '/api/v1/reporting'], { read: HR_MGR, write: HR }, analyticsRoutes, 'analytics');
+mount(['/api/v1/reports'], { read: HR_MGR, write: HR }, reportsRouter, 'report');
+
+// Support desk and associations
+mount(['/api/v1/support', '/api/v1/miscellaneous-requests', '/api/v1/support-requests'], { read: HR_MGR, write: HR }, supportRoutes, 'support');
+mount(['/api/v1/maintenance'], { read: HR_MGR, write: HR }, maintenanceRoutes, 'maintenance');
+mount(['/api/v1/association', '/api/v1/associations'], { read: HR_MGR, write: HR }, associationRoutes, 'association');
+
+// AI: every signed-in user; sensitive AI routes add their own role guards and per-user isolation.
+mount(['/api/v1/ai', '/api/v1/huremaso-ai'], { read: EVERYONE, write: EVERYONE }, aiRoutes, 'ai');
+
 export default router;
-
-
-

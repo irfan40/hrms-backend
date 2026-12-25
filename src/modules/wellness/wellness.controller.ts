@@ -91,7 +91,7 @@ export const upsertFinancialIncentive = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = updateFinancialIncentiveSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await financialIncentiveService.upsert(employeeId, parsed.data as any);
     ok(res, data, 'Financial incentive record updated');
   } catch (e: any) {
@@ -102,7 +102,7 @@ export const upsertFinancialIncentive = async (req: Request, res: Response) => {
 export const createFinancialIncentive = async (req: Request, res: Response) => {
   try {
     const parsed = createFinancialIncentiveSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await financialIncentiveService.upsert(parsed.data.employeeId, parsed.data as any);
     created(res, data, 'Financial incentive record created');
   } catch (e: any) {
@@ -114,7 +114,7 @@ export const createEsopGrant = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = esopGrantSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const shares = parsed.data.totalGrantedShares ?? parsed.data.shares ?? 0;
     if (shares <= 0) return err(res, 'Granted shares must be greater than 0');
     const grantDateStr =
@@ -139,7 +139,7 @@ export const exerciseEsop = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = exerciseEsopSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await financialIncentiveService.exerciseEsop(employeeId, parsed.data.trancheNumber);
     ok(res, data, 'ESOP options exercised successfully');
   } catch (e: any) {
@@ -151,7 +151,7 @@ export const updateBonusStatus = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = updateBonusStatusSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await financialIncentiveService.updateBonusStatus(employeeId, parsed.data.bonusStatus);
     ok(res, data, 'Bonus status updated');
   } catch (e: any) {
@@ -163,7 +163,7 @@ export const addBonusPlan = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addBonusPlanSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await financialIncentiveService.addBonusPlan(employeeId, parsed.data);
     created(res, data, 'Bonus plan submitted successfully');
   } catch (e: any) {
@@ -188,7 +188,7 @@ export const addIncentiveRecord = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addIncentiveRecordSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await financialIncentiveService.addIncentiveRecord(employeeId, parsed.data);
     created(res, data, 'Incentive program recorded');
   } catch (e: any) {
@@ -213,7 +213,7 @@ export const addLiteracyProgram = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addLiteracyProgramSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await financialIncentiveService.addLiteracyProgram(employeeId, parsed.data);
     created(res, data, 'Financial literacy workshop added');
   } catch (e: any) {
@@ -266,7 +266,7 @@ export const upsertEmployeeDevelopment = async (req: Request, res: Response) => 
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = updateEmployeeDevelopmentSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.upsert(employeeId, parsed.data as any);
     ok(res, data, 'Development record updated');
   } catch (e: any) {
@@ -278,7 +278,7 @@ export const addLearningProgram = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addLearningProgramSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.addProgram(employeeId, parsed.data);
     created(res, data, 'Program enrolled');
   } catch (e: any) {
@@ -291,7 +291,7 @@ export const updateLearningProgram = async (req: Request, res: Response) => {
     const employeeId = p(req.params, 'employeeId');
     const programId = p(req.params, 'programId');
     const parsed = updateLearningProgramSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.updateProgram(employeeId, programId, parsed.data);
     ok(res, data, 'Program updated');
   } catch (e: any) {
@@ -314,7 +314,7 @@ export const addCertification = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addCertificationSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.addCertification(employeeId, parsed.data);
     created(res, data, 'Certification added');
   } catch (e: any) {
@@ -327,7 +327,7 @@ export const updateCertification = async (req: Request, res: Response) => {
     const employeeId = p(req.params, 'employeeId');
     const certId = p(req.params, 'certId');
     const parsed = updateCertificationSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.updateCertification(employeeId, certId, parsed.data);
     ok(res, data, 'Certification updated');
   } catch (e: any) {
@@ -350,7 +350,7 @@ export const requestMentorship = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = requestMentorshipSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.requestMentorship(employeeId, parsed.data);
     ok(res, data, 'Mentorship requested and assigned');
   } catch (e: any) {
@@ -362,7 +362,7 @@ export const addMentorshipSession = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addMentorshipSessionSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.addMentorshipSession(employeeId, parsed.data);
     created(res, data, 'Mentorship session logged');
   } catch (e: any) {
@@ -386,7 +386,7 @@ export const addCareerGoal = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addCareerGoalSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.addCareerGoal(employeeId, parsed.data);
     created(res, data, 'Career goal created');
   } catch (e: any) {
@@ -399,7 +399,7 @@ export const updateCareerGoal = async (req: Request, res: Response) => {
     const employeeId = p(req.params, 'employeeId');
     const goalId = p(req.params, 'goalId');
     const parsed = updateCareerGoalSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await employeeDevelopmentService.updateCareerGoal(employeeId, goalId, parsed.data);
     ok(res, data, 'Career goal updated');
   } catch (e: any) {
@@ -452,7 +452,7 @@ export const upsertHealthWellness = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = updateHealthWellnessSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await healthWellnessService.upsert(employeeId, parsed.data as any);
     ok(res, data, 'Health wellness record updated');
   } catch (e: any) {
@@ -464,7 +464,7 @@ export const submitHealthClaim = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = submitHealthClaimSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await healthWellnessService.submitClaim(employeeId, parsed.data);
     created(res, data, 'Medical claim submitted');
   } catch (e: any) {
@@ -477,7 +477,7 @@ export const updateHealthClaimStatus = async (req: Request, res: Response) => {
     const employeeId = p(req.params, 'employeeId');
     const claimId = p(req.params, 'claimId');
     const parsed = updateHealthClaimStatusSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await healthWellnessService.updateClaimStatus(
       employeeId,
       claimId,
@@ -495,7 +495,7 @@ export const addInsuranceDependent = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = addInsuranceDependentSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await healthWellnessService.addDependent(employeeId, parsed.data);
     created(res, data, 'Dependent added to policy');
   } catch (e: any) {
@@ -529,7 +529,7 @@ export const bookCounselling = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = counsellingBookingSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await healthWellnessService.bookCounselling(employeeId, parsed.data);
     created(res, data, 'Counselling appointment scheduled');
   } catch (e: any) {
@@ -552,7 +552,7 @@ export const logFitnessActivity = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = fitnessActivitySchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await healthWellnessService.logFitnessActivity(employeeId, parsed.data);
     created(res, data, 'Fitness activity logged');
   } catch (e: any) {
@@ -606,7 +606,7 @@ export const upsertWorkplaceLifeBalance = async (req: Request, res: Response) =>
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = updateWorkplaceLifeBalanceSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.upsert(employeeId, parsed.data as any);
     ok(res, data, 'Workplace balance record updated');
   } catch (e: any) {
@@ -618,7 +618,7 @@ export const requestScheduleChange = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = scheduleChangeRequestSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.requestScheduleChange(employeeId, parsed.data);
     created(res, data, 'Schedule change request submitted');
   } catch (e: any) {
@@ -645,7 +645,7 @@ export const requestPaidLeave = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = paidLeaveRequestSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.requestPaidLeave(employeeId, parsed.data);
     created(res, data, 'Paid leave request submitted');
   } catch (e: any) {
@@ -670,7 +670,7 @@ export const requestAccommodation = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = accommodationRequestSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.requestAccommodation(employeeId, parsed.data);
     created(res, data, 'Accommodation request submitted');
   } catch (e: any) {
@@ -700,7 +700,7 @@ export const requestChildCare = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = childCareRequestSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.requestChildCare(employeeId, parsed.data);
     created(res, data, 'Childcare assistance request submitted');
   } catch (e: any) {
@@ -725,7 +725,7 @@ export const createFamilyEvent = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = familyEventSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.createFamilyEvent(employeeId, parsed.data);
     created(res, data, 'Family event added');
   } catch (e: any) {
@@ -749,7 +749,7 @@ export const requestFamilySupport = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = familySupportRequestSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.requestFamilySupport(employeeId, parsed.data);
     created(res, data, 'Family support request submitted');
   } catch (e: any) {
@@ -761,7 +761,7 @@ export const submitFringeClaim = async (req: Request, res: Response) => {
   try {
     const employeeId = p(req.params, 'employeeId');
     const parsed = submitFringeClaimSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.submitFringeClaim(employeeId, parsed.data);
     created(res, data, 'Fringe claim submitted');
   } catch (e: any) {
@@ -774,7 +774,7 @@ export const updateFringeClaimStatus = async (req: Request, res: Response) => {
     const employeeId = p(req.params, 'employeeId');
     const claimId = p(req.params, 'claimId');
     const parsed = updateFringeClaimStatusSchema.safeParse(req.body);
-    if (!parsed.success) return err(res, parsed.error.errors[0].message);
+    if (!parsed.success) return err(res, parsed.error.issues[0].message);
     const data = await workplaceLifeBalanceService.updateFringeClaimStatus(
       employeeId,
       claimId,

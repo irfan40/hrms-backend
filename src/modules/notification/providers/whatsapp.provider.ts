@@ -1,4 +1,5 @@
 import { NotificationChannel, INotification, DeliveryStatus, IRecipientDelivery } from '../notification.types';
+import { postJson, whatsappSettings, NOT_CONFIGURED } from './transport';
 import { IDeliveryResult, IProviderSendResult } from './email.provider';
 
 export class WhatsAppNotificationProvider {
@@ -16,8 +17,8 @@ export class WhatsAppNotificationProvider {
   ): Promise<IProviderSendResult> {
     const targets = deliveries && deliveries.length > 0 ? deliveries : notification.recipientDeliveries || [];
     const results: IDeliveryResult[] = [];
+    const wa = whatsappSettings();
 
-    const waConfigured = Boolean(process.env.WHATSAPP_API_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 
     for (let i = 0; i < targets.length; i++) {
       const recipient = targets[i];
@@ -32,23 +33,28 @@ export class WhatsAppNotificationProvider {
         continue;
       }
 
-      const messageId = `wamid_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`;
-
-      if (waConfigured) {
-        // Meta Graph API WhatsApp Cloud API dispatch
-        results.push({
-          recipientId: recipient.recipientId,
-          status: DeliveryStatus.SENT,
-          messageId,
-        });
-      } else {
-        // Standard WhatsApp Cloud message tracking
-        results.push({
-          recipientId: recipient.recipientId,
-          status: DeliveryStatus.SENT,
-          messageId,
-        });
+      if (!wa) {
+        results.push({ recipientId: recipient.recipientId, status: DeliveryStatus.FAILED, error: NOT_CONFIGURED('WhatsApp') });
+        continue;
       }
+      const res = await postJson(
+        `https://graph.facebook.com/${wa.version}/${encodeURIComponent(wa.phoneNumberId)}/messages`,
+        {
+          headers: { Authorization: `Bearer ${wa.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            to: address.replace(/[^\d]/g, ''),
+            type: 'text',
+            text: { body: notification.message },
+          }),
+        },
+        'WhatsApp'
+      );
+      results.push(
+        res.ok
+          ? { recipientId: recipient.recipientId, status: DeliveryStatus.SENT, messageId: res.body?.messages?.[0]?.id }
+          : { recipientId: recipient.recipientId, status: DeliveryStatus.FAILED, error: `WhatsApp error ${res.status}: ${res.body?.error?.message || 'request failed'}` }
+      );
     }
 
     const hasSuccess = results.length === 0 || results.some((r) => r.status === DeliveryStatus.SENT || r.status === DeliveryStatus.DELIVERED);

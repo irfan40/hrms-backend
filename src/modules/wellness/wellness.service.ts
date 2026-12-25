@@ -1,3 +1,5 @@
+import { escapeRegex } from '../../common/utils/regex';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 import {
   financialIncentiveRepo,
   employeeDevelopmentRepo,
@@ -306,7 +308,9 @@ export const financialIncentiveService = {
     let record = await financialIncentiveRepo.findByEmployee(employeeId);
     if (!record) {
       record = (await financialIncentiveRepo.create(
-        getDefaultFinancialIncentive(employeeId, employeeName, department)
+        demoSeedEnabled()
+          ? getDefaultFinancialIncentive(employeeId, employeeName, department)
+          : ({ employeeId, employeeName, department } as Partial<IFinancialIncentive>)
       )) as any;
     }
     return record;
@@ -316,9 +320,9 @@ export const financialIncentiveService = {
     const filters: Record<string, unknown> = {};
     if (search) {
       filters['$or'] = [
-        { employeeName: { $regex: search, $options: 'i' } },
-        { department: { $regex: search, $options: 'i' } },
-        { employeeId: { $regex: search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(search)), $options: 'i' } },
+        { employeeId: { $regex: escapeRegex(String(search)), $options: 'i' } },
       ];
     }
     return financialIncentiveRepo.findAll(filters, page, limit);
@@ -401,7 +405,9 @@ export const employeeDevelopmentService = {
     if (!record) {
       record = (await employeeDevelopmentRepo.upsertByEmployee(
         employeeId,
-        getDefaultEmployeeDevelopment(employeeId, employeeName, department)
+        demoSeedEnabled()
+          ? getDefaultEmployeeDevelopment(employeeId, employeeName, department)
+          : ({ employeeId, employeeName, department } as Partial<IEmployeeDevelopment>)
       )) as any;
     }
     return record;
@@ -411,8 +417,8 @@ export const employeeDevelopmentService = {
     const filters: Record<string, unknown> = {};
     if (search) {
       filters['$or'] = [
-        { employeeName: { $regex: search, $options: 'i' } },
-        { department: { $regex: search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(search)), $options: 'i' } },
       ];
     }
     return employeeDevelopmentRepo.findAll(filters, page, limit);
@@ -487,7 +493,9 @@ export const healthWellnessService = {
     if (!record) {
       record = (await healthWellnessRepo.upsertByEmployee(
         employeeId,
-        getDefaultHealthWellness(employeeId, employeeName, department)
+        demoSeedEnabled()
+          ? getDefaultHealthWellness(employeeId, employeeName, department)
+          : ({ employeeId, employeeName, department } as Partial<IHealthWellness>)
       )) as any;
     }
     return record;
@@ -497,8 +505,8 @@ export const healthWellnessService = {
     const filters: Record<string, unknown> = {};
     if (search) {
       filters['$or'] = [
-        { employeeName: { $regex: search, $options: 'i' } },
-        { department: { $regex: search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(search)), $options: 'i' } },
       ];
     }
     return healthWellnessRepo.findAll(filters, page, limit);
@@ -561,7 +569,9 @@ export const workplaceLifeBalanceService = {
     if (!record) {
       record = (await workplaceLifeBalanceRepo.upsertByEmployee(
         employeeId,
-        getDefaultWorkplaceLifeBalance(employeeId, employeeName, department)
+        demoSeedEnabled()
+          ? getDefaultWorkplaceLifeBalance(employeeId, employeeName, department)
+          : ({ employeeId, employeeName, department } as Partial<IWorkplaceLifeBalance>)
       )) as any;
     }
     return record;
@@ -571,8 +581,8 @@ export const workplaceLifeBalanceService = {
     const filters: Record<string, unknown> = {};
     if (search) {
       filters['$or'] = [
-        { employeeName: { $regex: search, $options: 'i' } },
-        { department: { $regex: search, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(search)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(search)), $options: 'i' } },
       ];
     }
     return workplaceLifeBalanceRepo.findAll(filters, page, limit);
