@@ -121,7 +121,7 @@ const NotificationSchema = new Schema<INotificationDocument>(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id.toString();
+        (ret as Record<string, unknown>).id = ret._id.toString();
         delete (ret as any)._id;
         delete (ret as any).__v;
         return ret;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 // ================= TICKET VALIDATORS =================
 
@@ -16,7 +17,7 @@ export const createTicketSchema = z.object({
   tags: z.array(z.string()).optional().default([]),
 });
 
-export const updateTicketSchema = createTicketSchema.partial().extend({
+export const updateTicketSchema = partialUpdate(createTicketSchema).extend({
   status: z.enum(['Open', 'In Progress', 'Pending', 'Resolved', 'Closed', 'Reopened']).optional(),
   resolutionDetails: z.string().optional(),
 });
@@ -85,7 +86,7 @@ export const createMaintenanceSchema = z.object({
   resolutionNotes: z.string().optional(),
 });
 
-export const updateMaintenanceSchema = createMaintenanceSchema.partial();
+export const updateMaintenanceSchema = partialUpdate(createMaintenanceSchema);
 
 // ================= HELP / KB VALIDATORS =================
 
@@ -99,7 +100,7 @@ export const createHelpArticleSchema = z.object({
   author: z.string().optional().default('Support Team'),
 });
 
-export const updateHelpArticleSchema = createHelpArticleSchema.partial();
+export const updateHelpArticleSchema = partialUpdate(createHelpArticleSchema);
 
 // ================= CONTACT INQUIRY VALIDATORS =================
 

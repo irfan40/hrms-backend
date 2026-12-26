@@ -4,7 +4,7 @@ import { aiAuthMiddleware, aiRoleGuard, aiChatRateLimiter, aiSyncRateLimiter } f
 
 const router = Router();
 
-// Protect all AI routes with verified cryptographic & database-backed authentication
+// Every AI route requires an application session; sensitive routes add role guards.
 router.use(aiAuthMiddleware);
 
 // ================= 1. PREDICTIVE WORKFORCE ANALYTICS & FLIGHT RISK =================
@@ -19,11 +19,11 @@ router.patch('/workforce/flight-risks/:id/resolve', aiRoleGuard(['Admin', 'HR_Ma
 router.post('/workforce/predict-risk', aiRoleGuard(['Admin', 'HR_Manager', 'Manager']), aiController.predictFlightRisk);
 
 // ================= 2. AUTONOMOUS PERFORMANCE & SKILL MANAGEMENT =================
-router.get('/performance/skills', aiController.listSkillGaps);
+router.get('/performance/skills', aiRoleGuard(['HR_Manager', 'Manager']), aiController.listSkillGaps);
 router.post('/performance/skills', aiRoleGuard(['Admin', 'HR_Manager', 'Manager']), aiController.createSkillGap);
-router.get('/performance/skills/:id', aiController.getSkillGapById);
+router.get('/performance/skills/:id', aiRoleGuard(['HR_Manager', 'Manager']), aiController.getSkillGapById);
 router.put('/performance/skills/:id', aiRoleGuard(['Admin', 'HR_Manager', 'Manager']), aiController.updateSkillGap);
-router.get('/performance/recommendations', aiController.listDevelopmentRecommendations);
+router.get('/performance/recommendations', aiRoleGuard(['HR_Manager', 'Manager']), aiController.listDevelopmentRecommendations);
 router.post('/performance/recommendations', aiRoleGuard(['Admin', 'HR_Manager', 'Manager']), aiController.createDevelopmentRecommendation);
 router.put('/performance/recommendations/:id', aiRoleGuard(['Admin', 'HR_Manager', 'Manager']), aiController.updateDevelopmentRecommendation);
 
@@ -31,16 +31,16 @@ router.put('/performance/recommendations/:id', aiRoleGuard(['Admin', 'HR_Manager
 router.get('/chat/conversation', aiController.getConversation);
 router.post('/chat/message', aiChatRateLimiter, aiController.sendChatMessage);
 router.post('/chat/clear', aiController.clearConversation);
-router.get('/ex/sentiment', aiController.getSentimentMetrics);
+router.get('/ex/sentiment', aiRoleGuard(['HR_Manager', 'Manager']), aiController.getSentimentMetrics);
 router.post('/knowledge-base/sync', aiSyncRateLimiter, aiRoleGuard(['Admin', 'HR_Manager']), aiController.syncKnowledgeBase);
 router.get('/knowledge-base/documents', aiController.listKnowledgeDocuments);
 router.get('/knowledge-base/chunks', aiController.listKnowledgeChunks);
 router.get('/knowledge-base/search', aiController.searchKnowledgeBase);
 
 // ================= 4. AUTOMATED COMPLIANCE & AUDIT READINESS =================
-router.get('/compliance', aiController.listComplianceRecords);
+router.get('/compliance', aiRoleGuard(['HR_Manager']), aiController.listComplianceRecords);
 router.post('/compliance', aiRoleGuard(['Admin', 'HR_Manager']), aiController.createComplianceRecord);
-router.get('/compliance/:id', aiController.getComplianceById);
+router.get('/compliance/:id', aiRoleGuard(['HR_Manager']), aiController.getComplianceById);
 router.put('/compliance/:id', aiRoleGuard(['Admin', 'HR_Manager']), aiController.updateComplianceRecord);
 router.delete('/compliance/:id', aiRoleGuard(['Admin', 'HR_Manager']), aiController.deleteComplianceRecord);
 router.post('/compliance/scan', aiRoleGuard(['Admin', 'HR_Manager']), aiController.runComplianceScan);

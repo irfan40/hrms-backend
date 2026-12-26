@@ -85,7 +85,7 @@ export class AssociationService {
       employeeName,
       employeeId: input.employeeId || '',
       requesterEmail: input.requesterEmail || '',
-      requesterAvatar: input.requesterAvatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+      requesterAvatar: input.requesterAvatar || '',
       department: input.department || 'General',
       targetDepartment,
       associatedEntity,

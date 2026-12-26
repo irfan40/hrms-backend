@@ -2,11 +2,15 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { config } from '../src/common/config/env';
+// This suite exercises the demo sample-data seeders, which are off by default.
+config.ENABLE_DEMO_SEED = true;
 
 import { EmployeeModel } from '../src/modules/employee/employee.model';
 
 let mongoServer: MongoMemoryServer;
 let testEmployeeId: string;
+let secondEmployeeId: string;
 
 beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
@@ -27,6 +31,20 @@ beforeAll(async () => {
     isTerminated: false,
   });
   testEmployeeId = emp._id.toString();
+  const emp2 = await EmployeeModel.create({
+    employeeId: 'EMP-002',
+    firstName: 'Marcus',
+    lastName: 'Chen',
+    name: 'Marcus Chen',
+    email: 'marcus.chen@example.com',
+    department: 'Product Design',
+    jobTitle: 'Designer',
+    employmentStatus: 'Full-Time',
+    attendanceStatus: 'Present',
+    category: 'staff',
+    isTerminated: false,
+  });
+  secondEmployeeId = emp2._id.toString();
 });
 
 afterAll(async () => {
@@ -50,6 +68,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/attendance/punch-in')
         .send({
+          employeeId: testEmployeeId,
           employeeName: 'Sarah Jenkins',
           department: 'Engineering',
           note: 'Started morning shift',
@@ -63,7 +82,7 @@ describe('Time & Attendance Module Integration Tests', () => {
     });
 
     it('should get current punch status', async () => {
-      const res = await request(app).get('/api/v1/time/attendance/punch-status');
+      const res = await request(app).get(`/api/v1/time/attendance/punch-status?employeeId=${testEmployeeId}`);
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.punchedIn).toBe(true);
@@ -73,6 +92,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/attendance/punch-out')
         .send({
+          employeeId: testEmployeeId,
           note: 'Leaving work',
         });
 
@@ -110,6 +130,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/timesheets')
         .send({
+          employeeId: testEmployeeId,
           periodStartDate: '2026-09-14',
           periodEndDate: '2026-09-20',
           status: 'Submitted',
@@ -134,6 +155,13 @@ describe('Time & Attendance Module Integration Tests', () => {
       expect(res.body.data.totalPeriodHours).toBe(40);
       expect(res.body.data.status).toBe('Submitted');
       createdTimesheetId = res.body.data._id || res.body.data.id;
+    });
+
+    it('refuses a timesheet that names no employee instead of booking it to someone else', async () => {
+      const res = await request(app)
+        .post('/api/v1/time/timesheets')
+        .send({ periodStartDate: '2026-09-14', periodEndDate: '2026-09-14', hours: 8, status: 'Submitted' });
+      expect(res.status).toBe(400);
     });
 
     it('should get all timesheets', async () => {
@@ -172,6 +200,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/timesheets')
         .send({
+          employeeId: testEmployeeId,
           workType: 'site_work',
           siteName: 'Terminal 3 Construction Site',
           periodStartDate: '2026-09-22',
@@ -195,6 +224,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/timesheets')
         .send({
+          employeeId: testEmployeeId,
           workType: 'field_work',
           location: 'Industrial Zone East Sector',
           periodStartDate: '2026-09-23',
@@ -218,6 +248,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/timesheets')
         .send({
+          employeeId: testEmployeeId,
           workType: 'access_control',
           deviceSource: 'Main Turnstile Gate #1',
           checkInTime: '08:45 AM',
@@ -243,6 +274,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const officeRes = await request(app)
         .post('/api/v1/time/timesheets')
         .send({
+employeeId: testEmployeeId,
           workType: 'office',
           employeeName: 'Sarah Jenkins',
           employeeCode: 'EMP-001',
@@ -263,6 +295,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const siteRes = await request(app)
         .post('/api/v1/time/timesheets')
         .send({
+          employeeId: testEmployeeId,
           workType: 'site_work',
           projectName: 'Metro Station Extension',
           projectLocation: 'North Kochi Corridor',
@@ -315,8 +348,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/overtime')
         .send({
-          employeeName: 'Alex Rivera',
-          department: 'Operations',
+          employeeId: testEmployeeId,
           date: '2026-09-18',
           hours: 4,
           multiplier: '1.5x (Weekday OT)',
@@ -356,8 +388,9 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/replacement')
         .send({
-          employeeName: 'Marcus Chen',
-          department: 'Product Design',
+          originalEmployeeId: testEmployeeId,
+          substituteEmployeeId: secondEmployeeId,
+          status: 'Approved',
           workDate: '2026-09-13',
           claimDate: '2026-09-14',
           hoursWorked: 8,
@@ -389,6 +422,8 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/leave-salary/calculate')
         .send({
+          employeeId: testEmployeeId,
+          dailyRate: 180,
           daysEncashing: 10,
           leaveType: 'Annual Leave',
         });
@@ -402,8 +437,7 @@ describe('Time & Attendance Module Integration Tests', () => {
       const res = await request(app)
         .post('/api/v1/time/leave-salary')
         .send({
-          employeeName: 'Sarah Jenkins',
-          department: 'Engineering',
+          employeeId: testEmployeeId,
           leaveType: 'Earned Leave (EL)',
           availableBalance: 24,
           daysEncashing: 5,

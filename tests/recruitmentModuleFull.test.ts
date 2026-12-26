@@ -2,6 +2,9 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { config } from '../src/common/config/env';
+// The LetsGetIn sync loads sample profiles, which only happens with demo seeding on.
+config.ENABLE_DEMO_SEED = true;
 
 let mongoServer: MongoMemoryServer;
 

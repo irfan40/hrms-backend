@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { InterviewModel } from './interview.model';
 import { IInterviewDocument, CreateInterviewDTO, UpdateInterviewDTO, InterviewQueryParams } from './interview.types';
 
@@ -28,8 +29,8 @@ export class InterviewRepository {
 
     if (params.search) {
       query.$or = [
-        { roundName: { $regex: params.search, $options: 'i' } },
-        { notes: { $regex: params.search, $options: 'i' } },
+        { roundName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { notes: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 

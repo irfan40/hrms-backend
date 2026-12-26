@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid MongoDB ObjectId');
 
@@ -69,7 +70,7 @@ export const createCalendarEventSchema = baseCalendarEventSchema.refine((data) =
   path: ['endTime'],
 });
 
-export const updateCalendarEventSchema = baseCalendarEventSchema.partial();
+export const updateCalendarEventSchema = partialUpdate(baseCalendarEventSchema);
 
 export const rescheduleCalendarEventSchema = z.object({
   date: z.string().min(1, 'New date is required').trim(),

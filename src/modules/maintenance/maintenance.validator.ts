@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 // ================= 1. ACTIVE TICKET SCHEMAS =================
 export const createMaintenanceTicketSchema = z.object({
@@ -18,7 +19,7 @@ export const createMaintenanceTicketSchema = z.object({
   tags: z.array(z.string()).optional().default([]),
 });
 
-export const updateMaintenanceTicketSchema = createMaintenanceTicketSchema.partial().extend({
+export const updateMaintenanceTicketSchema = partialUpdate(createMaintenanceTicketSchema).extend({
   status: z.enum(['Open', 'In Progress', 'On Hold', 'Pending', 'Resolved', 'Closed', 'Reopened']).optional(),
   resolutionDetails: z.string().optional(),
 });
@@ -60,7 +61,7 @@ export const createHuremasoLogSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateHuremasoLogSchema = createHuremasoLogSchema.partial();
+export const updateHuremasoLogSchema = partialUpdate(createHuremasoLogSchema);
 
 export const updateHuremasoLogStatusSchema = z.object({
   status: z.enum(['Scheduled', 'Pending', 'In Progress', 'Completed', 'Failed', 'Cancelled']),

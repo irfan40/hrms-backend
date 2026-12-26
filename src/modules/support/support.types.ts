@@ -62,7 +62,7 @@ export interface ISupportTicket {
   internalNotes?: ITicketInternalNote[];
   history?: ITicketHistoryEntry[];
   tags: string[];
-  createdAt?: string;
+  createdAt?: Date | string;
   updatedAt?: string;
 }
 
@@ -84,7 +84,7 @@ export interface ISupportAgent {
   avatar?: string;
   assignedTicketCount: number;
   resolvedTicketCount: number;
-  createdAt?: string;
+  createdAt?: Date | string;
   updatedAt?: string;
 }
 
@@ -108,7 +108,7 @@ export interface ISupportMaintenance {
   scheduledEnd?: string;
   targetUptime?: string;
   resolutionNotes?: string;
-  createdAt?: string;
+  createdAt?: Date | string;
   updatedAt?: string;
 }
 
@@ -127,7 +127,7 @@ export interface ISupportHelpArticle {
   unhelpfulVotes?: number;
   isPublished: boolean;
   author?: string;
-  createdAt?: string;
+  createdAt?: Date | string;
   updatedAt?: string;
 }
 
@@ -150,7 +150,7 @@ export interface ISupportContactRequest {
   responseMessage?: string;
   respondedBy?: string;
   respondedAt?: string;
-  createdAt?: string;
+  createdAt?: Date | string;
   updatedAt?: string;
 }
 

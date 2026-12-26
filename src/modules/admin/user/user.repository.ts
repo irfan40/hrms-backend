@@ -11,7 +11,7 @@ export class UserRepository {
   }
 
   async findByUsername(username: string): Promise<IUser | null> {
-    return await UserModel.findOne({ username });
+    return await UserModel.findOne({ username: String(username) });
   }
 
   async findAll(filter: any = {}, options: { page: number; limit: number } = { page: 1, limit: 50 }): Promise<{ users: IUser[]; total: number }> {

@@ -1,3 +1,4 @@
+import { uniqueRef } from '../../../common/utils/uniqueRef';
 import { financeRequestRepository, FinanceRequestRepository } from './financeRequest.repository';
 import {
   IFinanceRequestDocument,
@@ -23,7 +24,7 @@ export class FinanceRequestService {
   }
 
   async create(data: CreateFinanceRequestDTO): Promise<IFinanceRequestDocument> {
-    const requestId = `FIN-REQ-${Math.floor(1000 + Math.random() * 9000)}`;
+    const requestId = uniqueRef('FIN-REQ');
     const today = new Date().toISOString().split('T')[0];
 
     const initialHistory = [

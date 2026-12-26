@@ -53,12 +53,11 @@ const JobPostingSchema = new Schema<IJobPostingDocument>(
   }
 );
 
-JobPostingSchema.pre('save', function (next) {
+JobPostingSchema.pre('save', function () {
   if (!this.title && this.jobTitle) this.title = this.jobTitle;
   if (!this.jobTitle && this.title) this.jobTitle = this.title;
   if (!this.officeLocation && this.location) this.officeLocation = this.location;
   if (!this.location && this.officeLocation) this.location = this.officeLocation;
-  next();
 });
 
 JobPostingSchema.index({ title: 'text', jobTitle: 'text', department: 'text', description: 'text' });

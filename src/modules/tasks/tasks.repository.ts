@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../common/utils/regex';
 import { TaskModel, TodoModel } from './tasks.model';
 import {
   ITaskDocument,
@@ -7,6 +8,7 @@ import {
   TaskCountsSummary,
   TodoStatsSummary,
 } from './tasks.types';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class TasksRepository {
   // ================= KANBAN TASKS =================
@@ -38,7 +40,7 @@ export class TasksRepository {
     const query: any = {};
 
     if (params.search && params.search.trim() !== '') {
-      const searchRegex = { $regex: params.search.trim(), $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(String(params.search.trim())), $options: 'i' };
       query.$or = [
         { title: searchRegex },
         { description: searchRegex },
@@ -52,11 +54,11 @@ export class TasksRepository {
     }
 
     if (params.type && params.type.toLowerCase() !== 'all') {
-      query.type = { $regex: `^${params.type.trim()}$`, $options: 'i' };
+      query.type = { $regex: `^${escapeRegex(String(params.type.trim()))}$`, $options: 'i' };
     }
 
     if (params.priority && params.priority.toLowerCase() !== 'all') {
-      query.priority = { $regex: `^${params.priority.trim()}$`, $options: 'i' };
+      query.priority = { $regex: `^${escapeRegex(String(params.priority.trim()))}$`, $options: 'i' };
     }
 
     if (params.assigneeId) {
@@ -101,6 +103,7 @@ export class TasksRepository {
   }
 
   async seedDefaultTasksIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await TaskModel.countDocuments();
     if (count === 0) {
       const defaults: Partial<ITaskDocument>[] = [
@@ -221,7 +224,7 @@ export class TasksRepository {
     const query: any = {};
 
     if (params.search && params.search.trim() !== '') {
-      const searchRegex = { $regex: params.search.trim(), $options: 'i' };
+      const searchRegex = { $regex: escapeRegex(String(params.search.trim())), $options: 'i' };
       query.$or = [
         { title: searchRegex },
         { category: searchRegex },
@@ -230,7 +233,7 @@ export class TasksRepository {
     }
 
     if (params.category && params.category.toLowerCase() !== 'all') {
-      query.category = { $regex: `^${params.category.trim()}$`, $options: 'i' };
+      query.category = { $regex: `^${escapeRegex(String(params.category.trim()))}$`, $options: 'i' };
     }
 
     if (params.completed !== undefined) {
@@ -238,7 +241,7 @@ export class TasksRepository {
     }
 
     if (params.priority && params.priority.toLowerCase() !== 'all') {
-      query.priority = { $regex: `^${params.priority.trim()}$`, $options: 'i' };
+      query.priority = { $regex: `^${escapeRegex(String(params.priority.trim()))}$`, $options: 'i' };
     }
 
     if (params.employeeId) {
@@ -287,6 +290,7 @@ export class TasksRepository {
   }
 
   async seedDefaultTodosIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await TodoModel.countDocuments();
     if (count === 0) {
       const defaults: Partial<ITodoDocument>[] = [

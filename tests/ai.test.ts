@@ -2,7 +2,10 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
-import { generateAIToken } from '../src/modules/ai/ai.auth';
+import { config } from '../src/common/config/env';
+// This suite exercises the demo sample-data seeders, which are off by default.
+config.ENABLE_DEMO_SEED = true;
+import { bearer } from './setup/authedSupertest';
 
 let mongoServer: MongoMemoryServer;
 
@@ -549,8 +552,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
     it('should reject non-admin/non-HR users (Employee role) from accessing flight-risk endpoints with 403 Forbidden', async () => {
       const res = await request(app)
         .get('/api/v1/ai/workforce/flight-risks')
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'emp-101');
+        .set('Authorization', bearer({ id: 'emp-101', role: 'ESS' }));
 
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
@@ -561,8 +563,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
     it('should reject non-admin/non-HR users (Employee role) from running compliance scans with 403 Forbidden', async () => {
       const res = await request(app)
         .post('/api/v1/ai/compliance/scan')
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'emp-101');
+        .set('Authorization', bearer({ id: 'emp-101', role: 'ESS' }));
 
       expect(res.status).toBe(403);
       expect(res.body.success).toBe(false);
@@ -573,8 +574,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
     it('should reject non-manager users (Employee role) from running predictive risk calculations with 403 Forbidden', async () => {
       const res = await request(app)
         .post('/api/v1/ai/workforce/predict-risk')
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'emp-101')
+        .set('Authorization', bearer({ id: 'emp-101', role: 'ESS' }))
         .send({ employeeId: 'EMP-001' });
 
       expect(res.status).toBe(403);
@@ -589,8 +589,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
       // User A initiates conversation
       const sendRes = await request(app)
         .post('/api/v1/ai/chat/message')
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'user-alpha-99')
+        .set('Authorization', bearer({ id: 'user-alpha-99', role: 'ESS' }))
         .send({
           conversationId: convId,
           message: 'Confidential HR question about my appraisal',
@@ -601,8 +600,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
       // User B attempts to read User A's conversation
       const peekRes = await request(app)
         .get(`/api/v1/ai/chat/conversation?conversationId=${convId}`)
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'user-beta-88');
+        .set('Authorization', bearer({ id: 'user-beta-88', role: 'ESS' }));
 
       expect(peekRes.status).toBe(403);
       expect(peekRes.body.success).toBe(false);
@@ -616,8 +614,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
       // User A initiates conversation
       await request(app)
         .post('/api/v1/ai/chat/message')
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'user-alpha-99')
+        .set('Authorization', bearer({ id: 'user-alpha-99', role: 'ESS' }))
         .send({
           conversationId: convId,
           message: 'My private notes',
@@ -626,8 +623,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
       // User B attempts to clear User A's conversation
       const clearRes = await request(app)
         .post('/api/v1/ai/chat/clear')
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'user-beta-88')
+        .set('Authorization', bearer({ id: 'user-beta-88', role: 'ESS' }))
         .send({
           conversationId: convId,
         });
@@ -642,8 +638,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
       // User A creates conversation
       await request(app)
         .post('/api/v1/ai/chat/message')
-        .set('x-user-role', 'Employee')
-        .set('x-user-id', 'user-employee-1')
+        .set('Authorization', bearer({ id: 'user-employee-1', role: 'ESS' }))
         .send({
           conversationId: convId,
           message: 'Audit message from employee',
@@ -652,8 +647,7 @@ describe('HUREMASO + AI Module Integration Tests', () => {
       // Admin accesses the conversation
       const adminRes = await request(app)
         .get(`/api/v1/ai/chat/conversation?conversationId=${convId}`)
-        .set('x-user-role', 'Admin')
-        .set('x-user-id', 'admin-super');
+        .set('Authorization', bearer({ id: 'admin-super', role: 'Admin' }));
 
       expect(adminRes.status).toBe(200);
       expect(adminRes.body.success).toBe(true);
@@ -661,15 +655,11 @@ describe('HUREMASO + AI Module Integration Tests', () => {
     });
 
     it('should authenticate requests using cryptographically signed Bearer token', async () => {
-      const token = generateAIToken({
-        userId: 'admin-sec-1',
-        name: 'Chief Security Officer',
-        role: 'Admin',
-      });
+      const auth = bearer({ id: 'admin-sec-1', name: 'Chief Security Officer', role: 'Admin' });
 
       const res = await request(app)
         .get('/api/v1/ai/workforce/analytics')
-        .set('Authorization', `Bearer ${token}`);
+        .set('Authorization', auth);
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

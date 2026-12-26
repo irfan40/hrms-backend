@@ -86,29 +86,27 @@ export class CandidateService {
 
     const fullName = candidate.name || `${candidate.firstName || ''} ${candidate.lastName || ''}`.trim();
     const nameParts = fullName.split(' ');
-    const firstName = candidate.firstName || nameParts[0] || 'Candidate';
-    const lastName = candidate.lastName || nameParts.slice(1).join(' ') || 'Employee';
+    const firstName = candidate.firstName || nameParts[0];
+    const lastName = candidate.lastName || nameParts.slice(1).join(' ');
 
     const validatedEmployeeData = createEmployeeSchema.parse({
       employeeId: options?.employeeId,
       firstName,
-      lastName,
+      ...(lastName ? { lastName } : {}),
       name: fullName,
       email: candidate.email,
-      phone: candidate.phone || candidate.contactNumber || '+1-555-0199',
+      phone: candidate.phone || candidate.contactNumber || undefined,
       departmentId: options?.departmentId,
       jobTitleId: options?.jobTitleId,
-      department: options?.department || 'Engineering',
-      jobTitle: options?.jobTitle || candidate.jobTitle || 'Software Engineer',
-      location: options?.location || candidate.location || 'Headquarters',
-      employmentStatus: 'Full-Time Permanent',
-      attendanceStatus: 'Present',
+      department: options?.department || undefined,
+      jobTitle: options?.jobTitle || candidate.jobTitle || undefined,
+      location: options?.location || candidate.location || undefined,
       category: (options?.category as any) || 'staff',
     });
 
     const createdEmployee = await employeeService.createEmployee(validatedEmployeeData);
 
-    const empId = createdEmployee._id?.toString() || createdEmployee.id?.toString() || createdEmployee.employeeId;
+    const empId = createdEmployee._id?.toString() || createdEmployee.employeeId;
     await this.updateCandidate(candidateId, {
       status: 'Hired',
       employeeId: empId,

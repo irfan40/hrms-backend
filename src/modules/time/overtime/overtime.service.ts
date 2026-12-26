@@ -17,31 +17,18 @@ export class OvertimeService {
   }
 
   async createOvertime(dto: CreateOvertimeDTO): Promise<IOvertime> {
-    let employeeId = dto.employeeId;
-    let employeeName = dto.employeeName || 'Employee';
-    let department = dto.department || 'Engineering';
+    if (!dto.employeeId) throw new AppError('employeeId is required', 400);
+    const emp = await EmployeeModel.findById(dto.employeeId);
+    if (!emp) throw new AppError('Employee not found', 404);
+    const employeeId = dto.employeeId;
+    const employeeName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
+    const department = emp.department || dto.department || '';
 
-    if (!employeeId) {
-      const firstEmp = await EmployeeModel.findOne({ isTerminated: false });
-      if (firstEmp) {
-        employeeId = firstEmp._id.toString();
-        employeeName = firstEmp.name || `${firstEmp.firstName || ''} ${firstEmp.lastName || ''}`.trim();
-        department = firstEmp.department || 'Engineering';
-      } else {
-        throw new AppError('No employee found to assign overtime', 404);
-      }
-    } else {
-      const emp = await EmployeeModel.findById(employeeId);
-      if (emp) {
-        employeeName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-        department = emp.department || department;
-      }
-    }
-
-    const hours = Number(dto.hours) || 1;
-    const multiplier = dto.multiplier || '1.5x (Weekday OT)';
+    const hours = Number(dto.hours);
+    const hourlyRate = Number(dto.hourlyRate);
+    if (!(hours > 0) || !(hourlyRate > 0)) throw new AppError('hours and hourlyRate are required', 400);
+    const multiplier = dto.multiplier || '1.5x';
     const multiplierRate = this.extractMultiplierRate(multiplier);
-    const hourlyRate = Number(dto.hourlyRate) || 30;
     const amount = Number((hours * hourlyRate * multiplierRate).toFixed(2));
 
     const created = await this.repo.create({
@@ -58,8 +45,8 @@ export class OvertimeService {
       hourlyRate,
       amount,
       amountText: `$${amount.toFixed(2)}`,
-      reason: dto.reason || 'Scheduled project overtime',
-      status: dto.status || 'Approved',
+      reason: dto.reason,
+      status: dto.status || 'Pending',
     });
 
     return created.toJSON() as unknown as IOvertime;
@@ -105,7 +92,7 @@ export class OvertimeService {
     return this.repo.getMetrics();
   }
 
-  async calculate(hours = 0, multiplier = 1.5, baseRate = 20): Promise<{ calculatedPayout: number; hours: number; multiplier: number; baseRate: number }> {
+  async calculate(hours = 0, multiplier = 1.5, baseRate = 0): Promise<{ calculatedPayout: number; hours: number; multiplier: number; baseRate: number }> {
     const calculatedPayout = Number((hours * multiplier * baseRate).toFixed(2));
     return {
       hours,

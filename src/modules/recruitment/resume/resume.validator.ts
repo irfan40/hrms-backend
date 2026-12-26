@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid MongoDB ObjectId');
 
@@ -47,7 +48,7 @@ export const createResumeSchema = z.object({
   status: z.enum(['Uploaded', 'Parsed', 'Shortlisted', 'Archived', 'New', 'Screened', 'Interview', 'Offered']).optional().default('Parsed'),
 });
 
-export const updateResumeSchema = createResumeSchema.partial();
+export const updateResumeSchema = partialUpdate(createResumeSchema);
 
 export const parseCvSchema = z.object({
   rawText: z.string().optional().default(''),

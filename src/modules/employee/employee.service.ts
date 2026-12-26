@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../common/utils/regex';
 import { EmployeeRepository, employeeRepository } from './employee.repository';
 import { CreateEmployeeDTO, IEmployee, QueryEmployeeDTO, UpdateEmployeeDTO } from './employee.types';
 import { AppError } from '../../common/errors/AppError';
@@ -118,17 +119,17 @@ export class EmployeeService {
       lastName,
       name: fullName,
       email,
-      department: dto.department || 'Software',
+      department: dto.department || '',
       departmentId: dto.departmentId ? new mongoose.Types.ObjectId(dto.departmentId) : undefined,
-      jobTitle: dto.jobTitle || 'Engineering',
+      jobTitle: dto.jobTitle || '',
       jobTitleId: dto.jobTitleId ? new mongoose.Types.ObjectId(dto.jobTitleId) : undefined,
-      subUnit: dto.subUnit || dto.department || 'Software',
-      location: dto.location || 'Kochi',
+      subUnit: dto.subUnit || dto.department || '',
+      location: dto.location || '',
       locationId: dto.locationId ? new mongoose.Types.ObjectId(dto.locationId) : undefined,
       supervisor: dto.supervisor || '',
       supervisorId: dto.supervisorId ? new mongoose.Types.ObjectId(dto.supervisorId) : undefined,
-      employmentStatus: dto.employmentStatus || 'Full-Time',
-      attendanceStatus: dto.attendanceStatus || 'Present',
+      employmentStatus: dto.employmentStatus || '',
+      attendanceStatus: dto.attendanceStatus || '',
       category: dto.category || 'staff',
       isTerminated: dto.isTerminated || false,
     };
@@ -137,7 +138,7 @@ export class EmployeeService {
   }
 
   async getEmployees(query: QueryEmployeeDTO): Promise<{
-    data: IEmployee[];
+    data: Awaited<ReturnType<EmployeeRepository['find']>>;
     pagination: {
       total: number;
       page: number;
@@ -156,7 +157,7 @@ export class EmployeeService {
     }
 
     if (query.search) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const searchRegex = new RegExp(escapeRegex(String(query.search.trim())), 'i');
       filter.$or = [
         { name: searchRegex },
         { email: searchRegex },
@@ -170,36 +171,36 @@ export class EmployeeService {
     }
 
     if (query.name) {
-      filter.name = new RegExp(query.name.trim(), 'i');
+      filter.name = new RegExp(escapeRegex(String(query.name.trim())), 'i');
     }
 
     const idSearch = query.employeeId || query.id;
     if (idSearch) {
-      filter.employeeId = new RegExp(idSearch.trim(), 'i');
+      filter.employeeId = new RegExp(escapeRegex(String(idSearch.trim())), 'i');
     }
 
     if (query.department) {
-      filter.department = new RegExp(query.department.trim(), 'i');
+      filter.department = new RegExp(escapeRegex(String(query.department.trim())), 'i');
     }
 
     if (query.jobTitle) {
-      filter.jobTitle = new RegExp(query.jobTitle.trim(), 'i');
+      filter.jobTitle = new RegExp(escapeRegex(String(query.jobTitle.trim())), 'i');
     }
 
     if (query.subUnit) {
-      filter.subUnit = new RegExp(query.subUnit.trim(), 'i');
+      filter.subUnit = new RegExp(escapeRegex(String(query.subUnit.trim())), 'i');
     }
 
     if (query.location) {
-      filter.location = new RegExp(query.location.trim(), 'i');
+      filter.location = new RegExp(escapeRegex(String(query.location.trim())), 'i');
     }
 
     if (query.supervisor) {
-      filter.supervisor = new RegExp(query.supervisor.trim(), 'i');
+      filter.supervisor = new RegExp(escapeRegex(String(query.supervisor.trim())), 'i');
     }
 
     if (query.employmentStatus) {
-      filter.employmentStatus = new RegExp(query.employmentStatus.trim(), 'i');
+      filter.employmentStatus = new RegExp(escapeRegex(String(query.employmentStatus.trim())), 'i');
     }
 
     if (query.attendanceStatus) {

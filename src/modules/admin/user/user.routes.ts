@@ -15,4 +15,7 @@ router.route('/:id')
 router.route('/:id/status')
   .patch(userController.updateUserStatus);
 
+router.route('/:id/password')
+  .post(userController.setPassword);
+
 export default router;

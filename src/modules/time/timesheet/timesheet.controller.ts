@@ -4,7 +4,7 @@ import { timesheetService } from './timesheet.service';
 export class TimesheetController {
   async save(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await timesheetService.saveTimesheet(req.body);
+      const data = await timesheetService.saveTimesheet(req.body, req.user?.employeeId);
       res.status(200).json({ success: true, message: 'Timesheet saved successfully', data });
     } catch (err) {
       next(err);

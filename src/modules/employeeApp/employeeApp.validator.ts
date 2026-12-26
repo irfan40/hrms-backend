@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 export const permissionsSchema = z.object({
   canViewPayslip: z.boolean().optional(),
@@ -38,7 +39,7 @@ export const createAppUserSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateAppUserSchema = createAppUserSchema.partial();
+export const updateAppUserSchema = partialUpdate(createAppUserSchema);
 
 export const toggleUserStatusSchema = z.object({
   status: z.enum(['Active', 'Inactive', 'Suspended', 'Pending_Activation']),
@@ -73,7 +74,7 @@ export const createAnnouncementSchema = z.object({
   createdBy: z.string().optional().default('HR Admin'),
 });
 
-export const updateAnnouncementSchema = createAnnouncementSchema.partial();
+export const updateAnnouncementSchema = partialUpdate(createAnnouncementSchema);
 
 // App Employee Request Validators
 export const createAppEmployeeRequestSchema = z.object({

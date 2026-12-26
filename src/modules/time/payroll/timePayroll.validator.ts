@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid MongoDB ObjectId');
 
@@ -6,7 +7,7 @@ export const createTimePayrollSchema = z.object({
   recordId: z.string().optional(),
   employeeId: objectIdSchema.optional(),
   name: z.string().min(1, 'Employee name is required'),
-  dept: z.string().optional().default('Operations'),
+  dept: z.string().optional(),
   month: z.string().optional(),
   year: z.number().optional(),
   daysPresent: z.number().min(0, 'Days present cannot be negative'),
@@ -18,8 +19,8 @@ export const createTimePayrollSchema = z.object({
   lopDeductions: z.number().optional(),
   netAdjustment: z.string().optional(),
   netAdjustmentAmount: z.number().optional(),
-  status: z.enum(['Processed', 'Pending Sync', 'Draft']).optional().default('Processed'),
+  status: z.enum(['Processed', 'Pending Sync', 'Draft']).optional().default('Draft'),
   notes: z.string().optional(),
 });
 
-export const updateTimePayrollSchema = createTimePayrollSchema.partial();
+export const updateTimePayrollSchema = partialUpdate(createTimePayrollSchema);

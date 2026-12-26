@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { ResumeModel } from './resume.model';
 import { IResumeDocument, CreateResumeDTO, UpdateResumeDTO, ResumeQueryParams } from './resume.types';
 
@@ -27,15 +28,15 @@ export class ResumeRepository {
 
     if (params.search) {
       query.$or = [
-        { candidateName: { $regex: params.search, $options: 'i' } },
-        { email: { $regex: params.search, $options: 'i' } },
-        { title: { $regex: params.search, $options: 'i' } },
-        { skills: { $in: [new RegExp(params.search, 'i')] } },
+        { candidateName: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { email: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { title: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { skills: { $in: [new RegExp(escapeRegex(String(params.search)), 'i')] } },
       ];
     }
 
     if (params.skill) {
-      query.skills = { $in: [new RegExp(params.skill, 'i')] };
+      query.skills = { $in: [new RegExp(escapeRegex(String(params.skill)), 'i')] };
     }
 
     if (params.status) {
@@ -63,11 +64,11 @@ export class ResumeRepository {
     }
 
     if ((params as any).location) {
-      query.location = { $regex: (params as any).location, $options: 'i' };
+      query.location = { $regex: escapeRegex(String((params as any).location)), $options: 'i' };
     }
 
     if ((params as any).role) {
-      query.title = { $regex: (params as any).role, $options: 'i' };
+      query.title = { $regex: escapeRegex(String((params as any).role)), $options: 'i' };
     }
 
     const page = Math.max(1, Number(params.page) || 1);

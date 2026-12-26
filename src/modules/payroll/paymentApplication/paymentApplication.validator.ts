@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().min(1, 'ID is required');
 
@@ -14,7 +15,7 @@ export const createPaymentApplicationSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updatePaymentApplicationSchema = createPaymentApplicationSchema.partial().extend({
+export const updatePaymentApplicationSchema = partialUpdate(createPaymentApplicationSchema).extend({
   status: z.enum(['Active', 'Pending', 'Inactive', 'Error']).optional(),
 });
 

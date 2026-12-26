@@ -6,23 +6,17 @@ import { IMassMessagePayload, IMassMessageLog } from './massMessage.types';
 export class MassMessageService {
   async getRecipients(): Promise<{ departments: string[]; employees: { name: string; dept: string }[] }> {
     const employees = await EmployeeModel.find({ isTerminated: { $ne: true } }).select('name department');
-    const deptSet = new Set<string>(['HR', 'IT', 'Finance', 'Marketing', 'Operations', 'Software']);
+    const deptSet = new Set<string>();
     const empList: { name: string; dept: string }[] = [];
 
     employees.forEach((emp) => {
       if (emp.department) deptSet.add(emp.department);
-      empList.push({ name: emp.name, dept: emp.department || 'General' });
+      empList.push({ name: emp.name, dept: emp.department || '' });
     });
 
     return {
       departments: ['All Departments', ...Array.from(deptSet)],
-      employees: empList.length > 0 ? empList : [
-        { name: 'Karthika Balan', dept: 'IT' },
-        { name: 'Sarah Jo', dept: 'Marketing' },
-        { name: 'Michael', dept: 'Finance' },
-        { name: 'David', dept: 'Operations' },
-        { name: 'Sarah Joseph', dept: 'HR' },
-      ],
+      employees: empList,
     };
   }
 
@@ -48,7 +42,7 @@ export class MassMessageService {
 
     let status: 'Send' | 'Draft' = 'Draft';
     if (!payload.isDraft) {
-      await notificationService.sendNotification(notif.id);
+      await notificationService.sendNotification(String(notif._id));
       status = 'Send';
     }
 
@@ -62,7 +56,7 @@ export class MassMessageService {
     });
 
     return {
-      id: notif.id,
+      id: String(notif._id),
       dateTime,
       message: payload.subject,
       recipients: recipientSummary,
@@ -83,7 +77,7 @@ export class MassMessageService {
         minute: '2-digit',
       });
       return {
-        id: n.id,
+        id: String(n._id),
         dateTime,
         message: n.subject || n.message,
         recipients: n.recipients || 'All Employees',

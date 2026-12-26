@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { profileController } from './profile.controller';
+import { employeeSelfController } from '../employee/employee.self';
 
 const router = Router();
 
@@ -7,6 +8,10 @@ const router = Router();
 router.get('/', profileController.getProfile);
 router.patch('/', profileController.updateProfile);
 router.post('/password', profileController.changePassword);
+
+// ─── Own employee record (personal details) ──────────────────────────────
+router.get('/employee', employeeSelfController.get);
+router.patch('/employee', employeeSelfController.update);
 
 // ─── Storage ──────────────────────────────────────────────────────────────
 router.get('/storage', profileController.getStorage);

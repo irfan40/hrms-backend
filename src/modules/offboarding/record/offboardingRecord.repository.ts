@@ -1,6 +1,7 @@
 import { OffboardingRecordModel } from './offboardingRecord.model';
 import { IOffboardingRecordDocument, OffboardingQueryParams, OffboardingReportsSummary } from '../offboarding.types';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class OffboardingRecordRepository {
   async create(data: Partial<IOffboardingRecordDocument>): Promise<IOffboardingRecordDocument> {
@@ -13,7 +14,7 @@ export class OffboardingRecordRepository {
   }
 
   async update(id: string, data: Partial<IOffboardingRecordDocument>): Promise<IOffboardingRecordDocument | null> {
-    return OffboardingRecordModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return OffboardingRecordModel.findByIdAndUpdate<IOffboardingRecordDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<IOffboardingRecordDocument | null> {
@@ -63,7 +64,8 @@ export class OffboardingRecordRepository {
 
   async getReportsSummary(): Promise<OffboardingReportsSummary> {
     await this.seedIfEmpty();
-    const items = await OffboardingRecordModel.find();
+    // Only the fields the summary reads, as plain objects.
+    const items = await OffboardingRecordModel.find({}, 'status assets.isFullyCleared settlement.status').lean();
     const totalOffboarding = items.length;
     const settledCount = items.filter((i) => i.status === 'Settled' || i.settlement?.status === 'Disbursed').length;
     const completedCount = items.filter((i) => i.status === 'Completed').length;
@@ -156,6 +158,7 @@ export class OffboardingRecordRepository {
   }
 
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await OffboardingRecordModel.countDocuments();
     if (count > 0) return;
 

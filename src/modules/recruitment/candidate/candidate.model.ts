@@ -74,7 +74,7 @@ const CandidateSchema = new Schema<ICandidateDocument>(
   }
 );
 
-CandidateSchema.pre('save', function (next) {
+CandidateSchema.pre('save', function () {
   if (!this.name && (this.firstName || this.lastName)) {
     this.name = `${this.firstName || ''} ${this.lastName || ''}`.trim();
   }
@@ -89,7 +89,6 @@ CandidateSchema.pre('save', function (next) {
   if (!this.contactNumber && this.phone) {
     this.contactNumber = this.phone;
   }
-  next();
 });
 
 CandidateSchema.index({ name: 'text', email: 'text', currentCompany: 'text', skills: 'text' });

@@ -1,4 +1,5 @@
-import mongoose, { FilterQuery } from 'mongoose';
+import { escapeRegex } from '../../common/utils/regex';
+import mongoose, { QueryFilter } from 'mongoose';
 import { EmployeeModel } from '../employee/employee.model';
 import { IEmployee } from '../employee/employee.types';
 import { AttendanceModel } from '../time/attendance/attendance.model';
@@ -14,6 +15,7 @@ import { PerformanceAppraisalModel } from '../performance/performanceAppraisal.m
 import { EmployeeRequestModel } from '../employee/requests/request.model';
 import { TaskModel } from '../tasks/tasks.model';
 import { NotificationModel } from '../notification/notification.model';
+import { NotificationStatus } from '../notification/notification.types';
 import { CompanyEventModel, EventsNewsletterModel } from '../events/event.model';
 import { attendanceService } from '../time/attendance/attendance.service';
 import { BuzzPostModel } from './buzz/buzzPost.model';
@@ -97,22 +99,27 @@ export class DashboardService {
 
     const weekDatesStr = days.map((d) => d.toISOString().split('T')[0]);
 
-    const attendanceQuery: FilterQuery<any> = {
+    const attendanceQuery: QueryFilter<any> = {
       date: { $in: weekDatesStr },
     };
+    // Personal metrics only: without a linked employee there is nothing to show,
+    // and the whole company's attendance must never be presented as one person's.
+    let resolvedEmployee = false;
     if (filter?.employeeId) {
       const isOid = mongoose.isValidObjectId(filter.employeeId);
       if (isOid) {
         attendanceQuery.employeeId = filter.employeeId;
+        resolvedEmployee = true;
       } else {
         const emp = await EmployeeModel.findOne({ employeeId: filter.employeeId }).lean().exec();
         if (emp) {
           attendanceQuery.employeeId = (emp as any)._id;
+          resolvedEmployee = true;
         }
       }
     }
 
-    const attendances = await AttendanceModel.find(attendanceQuery).lean().exec();
+    const attendances = resolvedEmployee ? await AttendanceModel.find(attendanceQuery).lean().exec() : [];
 
     // Calculate daily hours for Mon-Sun
     const daysName = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -153,14 +160,9 @@ export class DashboardService {
       }
     }
 
-    // Default fallback representation if no punch events recorded today
-    if (!punchedAt) {
-      punchedAt = `Today at ${today.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (GMT)`;
-    }
-
-    // Determine current employee identity
-    let employeeName = 'Sarah Joseph';
-    let employeeAvatar = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80';
+    // Determine current employee identity: the linked employee record, else the account name.
+    let employeeName = filter?.userName || '';
+    let employeeAvatar = '';
 
     if (filter?.employeeId) {
       const isOid = mongoose.isValidObjectId(filter.employeeId);
@@ -172,12 +174,6 @@ export class DashboardService {
       if (emp) {
         employeeName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || employeeName;
         if ((emp as any).profileImage) employeeAvatar = (emp as any).profileImage;
-      }
-    } else {
-      const firstEmp = await EmployeeModel.findOne({ isTerminated: false }).lean().exec();
-      if (firstEmp) {
-        employeeName = firstEmp.name || `${firstEmp.firstName || ''} ${firstEmp.lastName || ''}`.trim() || employeeName;
-        if ((firstEmp as any).profileImage) employeeAvatar = (firstEmp as any).profileImage;
       }
     }
 
@@ -236,19 +232,19 @@ export class DashboardService {
 
   // ================= 2. WORKFORCE METRICS =================
   async getWorkforceMetrics(filter?: IDashboardFilter): Promise<IWorkforceMetrics> {
-    const employeeQuery: FilterQuery<IEmployee> = {};
+    const employeeQuery: QueryFilter<IEmployee> = {};
 
     if (filter?.department) {
-      employeeQuery.department = new RegExp(`^${filter.department}$`, 'i');
+      employeeQuery.department = new RegExp(`^${escapeRegex(String(filter.department))}$`, 'i');
     }
     if (filter?.location) {
-      employeeQuery.location = new RegExp(`^${filter.location}$`, 'i');
+      employeeQuery.location = new RegExp(`^${escapeRegex(String(filter.location))}$`, 'i');
     }
     if (filter?.subUnit) {
-      employeeQuery.subUnit = new RegExp(`^${filter.subUnit}$`, 'i');
+      employeeQuery.subUnit = new RegExp(`^${escapeRegex(String(filter.subUnit))}$`, 'i');
     }
 
-    const employees = await EmployeeModel.find(employeeQuery).lean().exec();
+    const employees = await EmployeeModel.find(employeeQuery, 'isTerminated joinedDate createdAt department subUnit location employmentStatus').lean().exec();
     const totalEmployees = employees.length;
 
     const activeEmployees = employees.filter((e) => !e.isTerminated).length;
@@ -301,7 +297,7 @@ export class DashboardService {
     const todayStr = new Date().toISOString().split('T')[0];
 
     const [employees, todayAttendances, activeLeaves, pendingLeaves, leaveTypes] = await Promise.all([
-      EmployeeModel.find(filter?.department ? { department: filter.department } : {}).lean().exec(),
+      EmployeeModel.find(filter?.department ? { department: filter.department } : {}, 'employeeId name firstName lastName department subUnit attendanceStatus').lean().exec(),
       AttendanceModel.find({ date: todayStr }).lean().exec(),
       LeaveRequestModel.find({
         status: 'Approved',
@@ -360,7 +356,7 @@ export class DashboardService {
         avatar: (matchedEmp as any)?.profileImage || (matchedEmp as any)?.avatar,
         fromDate: leave.fromDate,
         toDate: leave.toDate,
-        numberOfDays: leave.numberOfDays || 1,
+        numberOfDays: leave.numberOfDays || 0,
       };
     });
 
@@ -414,9 +410,9 @@ export class DashboardService {
 
   // ================= 4. PAYROLL METRICS =================
   async getPayrollMetrics(filter?: IDashboardFilter): Promise<IPayrollMetrics> {
-    const payrollQuery: FilterQuery<any> = {};
+    const payrollQuery: QueryFilter<any> = {};
     if (filter?.department) {
-      payrollQuery.department = new RegExp(`^${filter.department}$`, 'i');
+      payrollQuery.department = new RegExp(`^${escapeRegex(String(filter.department))}$`, 'i');
     }
 
     const [payrollRecords, disbursements] = await Promise.all([
@@ -468,11 +464,11 @@ export class DashboardService {
 
   // ================= 5. RECRUITMENT & ONBOARDING =================
   async getRecruitmentOnboardingMetrics(filter?: IDashboardFilter): Promise<IRecruitmentOnboardingMetrics> {
-    const vacancyQuery: FilterQuery<any> = { isArchived: { $ne: true } };
-    const candidateQuery: FilterQuery<any> = { isArchived: { $ne: true } };
+    const vacancyQuery: QueryFilter<any> = { isArchived: { $ne: true } };
+    const candidateQuery: QueryFilter<any> = { isArchived: { $ne: true } };
 
     if (filter?.department) {
-      vacancyQuery.department = new RegExp(`^${filter.department}$`, 'i');
+      vacancyQuery.department = new RegExp(`^${escapeRegex(String(filter.department))}$`, 'i');
     }
 
     const [openVacanciesCount, activeCandidatesCount, candidatesToInterviewCount, onboardingCount, offboardingCount, newApplicationsCount] =
@@ -500,9 +496,9 @@ export class DashboardService {
 
   // ================= 6. PERFORMANCE METRICS =================
   async getPerformanceMetrics(filter?: IDashboardFilter): Promise<IPerformanceMetrics> {
-    const appraisalQuery: FilterQuery<any> = {};
+    const appraisalQuery: QueryFilter<any> = {};
     if (filter?.department) {
-      appraisalQuery.department = new RegExp(`^${filter.department}$`, 'i');
+      appraisalQuery.department = new RegExp(`^${escapeRegex(String(filter.department))}$`, 'i');
     }
 
     const [pendingSelfReviewsCount, pendingAppraisalsCount, completedAppraisalsCount, appraisals] = await Promise.all([
@@ -547,8 +543,8 @@ export class DashboardService {
     const items: IActionItem[] = [
       {
         id: 'action-self-review',
-        title: `(${pendingSelfReviews || 1}) Pending Self Review`,
-        count: pendingSelfReviews || 1,
+        title: `(${pendingSelfReviews || 0}) Pending Self Review`,
+        count: pendingSelfReviews || 0,
         module: 'performance',
         route: '/performance',
         icon: 'CalendarClock',
@@ -614,7 +610,7 @@ export class DashboardService {
     const [userPosts, events, notifications, newsletters] = await Promise.all([
       BuzzPostModel.find().sort({ createdAt: -1 }).limit(limit).lean().exec(),
       CompanyEventModel.find().sort({ createdAt: -1 }).limit(limit).lean().exec(),
-      NotificationModel.find({ status: { $ne: 'DRAFT' } }).sort({ createdAt: -1 }).limit(limit).lean().exec(),
+      NotificationModel.find({ status: { $ne: NotificationStatus.DRAFT } }).sort({ createdAt: -1 }).limit(limit).lean().exec(),
       EventsNewsletterModel.find().sort({ createdAt: -1 }).limit(limit).lean().exec(),
     ]);
 
@@ -626,7 +622,7 @@ export class DashboardService {
       buzzList.push({
         id: (post as any)._id?.toString(),
         author: post.author,
-        avatar: post.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+        avatar: post.avatar || '',
         date: createdDate.toISOString(),
         formattedDate: `${createdDate.toISOString().split('T')[0]} ${createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
         content: post.content,
@@ -641,7 +637,7 @@ export class DashboardService {
       buzzList.push({
         id: (ev as any)._id?.toString(),
         author: ev.organizer || 'HR Communications Team',
-        avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+        avatar: '',
         date: createdDate.toISOString(),
         formattedDate: `${createdDate.toISOString().split('T')[0]} ${createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
         content: ev.description || ev.title,
@@ -656,7 +652,7 @@ export class DashboardService {
       buzzList.push({
         id: (nl as any)._id?.toString(),
         author: nl.author || 'Internal Comms',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+        avatar: '',
         date: createdDate.toISOString(),
         formattedDate: `${createdDate.toISOString().split('T')[0]} ${createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
         content: nl.summary || nl.title,
@@ -671,7 +667,7 @@ export class DashboardService {
       buzzList.push({
         id: (notif as any)._id?.toString(),
         author: notif.createdBy || 'System Admin',
-        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+        avatar: '',
         date: createdDate.toISOString(),
         formattedDate: `${createdDate.toISOString().split('T')[0]} ${createdDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
         content: notif.message,
@@ -683,23 +679,6 @@ export class DashboardService {
     // Sort all buzz items by date descending
     buzzList.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-    // If no buzz posts in DB at all, seed initial sample posts
-    if (buzzList.length === 0) {
-      const now = new Date();
-      return [
-        {
-          id: 'buzz-1',
-          author: 'Alexa',
-          avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-          date: now.toISOString(),
-          formattedDate: `${now.toISOString().split('T')[0]} 10:26 AM`,
-          content: 'Hello. I am Alexa',
-          type: 'post',
-          title: 'Welcome Note',
-        },
-      ];
-    }
-
     return buzzList.slice(0, limit);
   }
 
@@ -707,7 +686,7 @@ export class DashboardService {
     const post = new BuzzPostModel({
       author: data.author,
       authorId: data.authorId,
-      avatar: data.avatar || 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+      avatar: data.avatar || '',
       title: data.title,
       content: data.content,
       type: data.type || 'post',
@@ -843,33 +822,6 @@ export class DashboardService {
 
     // Sort by timestamp descending
     activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-    // Default fallback if database is fresh
-    if (activities.length === 0) {
-      const now = new Date();
-      return [
-        {
-          id: 'activity-sample-1',
-          type: 'leave',
-          title: 'Leave Request',
-          description: 'Michael Chen requested 3 days of vacation',
-          timestamp: now.toISOString(),
-          timeAgo: '4 hours ago',
-          actor: 'Michael Chen',
-          badge: 'Pending',
-        },
-        {
-          id: 'activity-sample-2',
-          type: 'recruitment',
-          title: 'New Job Application',
-          description: 'New applications received for Senior Designer position',
-          timestamp: now.toISOString(),
-          timeAgo: '8 hours ago',
-          actor: 'Talent Acquisition',
-          badge: 'Applied',
-        },
-      ];
-    }
 
     return activities.slice(0, limit);
   }

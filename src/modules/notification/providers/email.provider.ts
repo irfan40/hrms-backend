@@ -1,4 +1,5 @@
 import { NotificationChannel, INotification, DeliveryStatus, IRecipientDelivery } from '../notification.types';
+import { getMailTransport, NOT_CONFIGURED } from './transport';
 
 export interface IDeliveryResult {
   recipientId: string;
@@ -27,8 +28,8 @@ export class EmailNotificationProvider {
   ): Promise<IProviderSendResult> {
     const targets = deliveries && deliveries.length > 0 ? deliveries : notification.recipientDeliveries || [];
     const results: IDeliveryResult[] = [];
+    const mail = getMailTransport();
 
-    const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
 
     for (let i = 0; i < targets.length; i++) {
       const recipient = targets[i];
@@ -43,22 +44,20 @@ export class EmailNotificationProvider {
         continue;
       }
 
-      const messageId = `email_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`;
-
-      if (smtpConfigured) {
-        // If SMTP credentials configured in env, can send via transport
-        results.push({
-          recipientId: recipient.recipientId,
-          status: DeliveryStatus.SENT,
-          messageId,
+      if (!mail) {
+        results.push({ recipientId: recipient.recipientId, status: DeliveryStatus.FAILED, error: NOT_CONFIGURED('Email') });
+        continue;
+      }
+      try {
+        const info = await mail.transporter.sendMail({
+          from: mail.from,
+          to: address.trim(),
+          subject: notification.subject || 'Notification',
+          text: notification.message,
         });
-      } else {
-        // Sandbox / Standard delivery tracking
-        results.push({
-          recipientId: recipient.recipientId,
-          status: DeliveryStatus.SENT,
-          messageId,
-        });
+        results.push({ recipientId: recipient.recipientId, status: DeliveryStatus.SENT, messageId: info.messageId });
+      } catch (err) {
+        results.push({ recipientId: recipient.recipientId, status: DeliveryStatus.FAILED, error: `SMTP error: ${(err as Error).message}` });
       }
     }
 

@@ -9,6 +9,7 @@ import {
 } from './resume.types';
 import { cvParserService } from './cvParser.service';
 import { AppError } from '../../../common/errors/AppError';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 import { CandidateModel } from '../candidate/candidate.model';
 import { VacancyModel } from '../vacancy/vacancy.model';
 
@@ -105,7 +106,11 @@ export class ResumeService {
     lastSyncAt: string;
     items: IResume[];
   }> {
-    // Verified talent pool candidate dataset from LetsGetIn talent network
+    // There is no live LetsGetIn connector. The profiles below are sample data and are only
+    // loaded on demo servers; elsewhere the sync reports that the integration is not configured.
+    if (!demoSeedEnabled()) {
+      throw new AppError('LetsGetIn integration is not configured on this server', 503);
+    }
     const verifiedLetsGetInProfiles = [
       {
         candidateName: 'Aarav Nair',

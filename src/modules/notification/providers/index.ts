@@ -13,19 +13,17 @@ export interface INotificationProvider {
   ): Promise<{ success: boolean; results?: any[]; providerResponse?: any }>;
 }
 
-export class MockNotificationProvider implements INotificationProvider {
+// Reached only for a channel with no registered provider. It reports failure, never a fake dispatch.
+export class UnsupportedChannelProvider implements INotificationProvider {
   constructor(public channel: NotificationChannel) {}
 
-  async send(
-    notification: INotification,
-    deliveries?: IRecipientDelivery[]
-  ): Promise<{ success: boolean; results?: any[]; providerResponse?: any }> {
-    console.log(`[Provider Stub - ${this.channel}] Dispatching message ID: ${notification._id || (notification as any).id || 'new'}`);
+  async send(): Promise<{ success: boolean; results?: any[]; providerResponse?: any }> {
     return {
-      success: true,
+      success: false,
       providerResponse: {
-        status: 'DISPATCHED_STUB',
+        status: 'UNSUPPORTED_CHANNEL',
         channel: this.channel,
+        error: `No delivery provider is configured for channel '${this.channel}'`,
         timestamp: new Date().toISOString(),
       },
     };
@@ -50,7 +48,7 @@ export class ProviderRegistry {
   getProvider(channel: NotificationChannel): INotificationProvider {
     const provider = this.providers.get(channel);
     if (!provider) {
-      return new MockNotificationProvider(channel);
+      return new UnsupportedChannelProvider(channel);
     }
     return provider;
   }

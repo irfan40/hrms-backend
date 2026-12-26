@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 // ================= 1. FLIGHT RISK VALIDATORS =================
 
@@ -21,7 +22,7 @@ export const createFlightRiskSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateFlightRiskSchema = createFlightRiskSchema.partial().extend({
+export const updateFlightRiskSchema = partialUpdate(createFlightRiskSchema).extend({
   resolvedBy: z.string().optional(),
   resolvedAt: z.string().optional(),
 });
@@ -50,7 +51,7 @@ export const createSkillGapSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateSkillGapSchema = createSkillGapSchema.partial();
+export const updateSkillGapSchema = partialUpdate(createSkillGapSchema);
 
 export const createDevelopmentRecommendationSchema = z.object({
   employeeId: z.string().min(1, 'Employee ID is required'),
@@ -67,15 +68,15 @@ export const createDevelopmentRecommendationSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const updateDevelopmentRecommendationSchema = createDevelopmentRecommendationSchema.partial();
+export const updateDevelopmentRecommendationSchema = partialUpdate(createDevelopmentRecommendationSchema);
 
 // ================= 3. CONVERSATIONAL HR & CHAT VALIDATORS =================
 
 export const sendChatMessageSchema = z.object({
   conversationId: z.string().optional(),
   message: z.string().min(1, 'Message text is required'),
-  userId: z.string().optional().default('user-1'),
-  userName: z.string().optional().default('Sarah Joseph'),
+  userId: z.string().optional().default(''),
+  userName: z.string().optional().default(''),
   category: z.enum(['Policy', 'Leave', 'Payroll', 'Performance', 'Onboarding', 'General']).optional(),
 });
 
@@ -96,7 +97,7 @@ export const createComplianceRecordSchema = z.object({
   remediationSteps: z.array(z.string()).optional().default([]),
 });
 
-export const updateComplianceRecordSchema = createComplianceRecordSchema.partial();
+export const updateComplianceRecordSchema = partialUpdate(createComplianceRecordSchema);
 
 export const complianceQueryFilterSchema = z.object({
   category: z.string().optional(),

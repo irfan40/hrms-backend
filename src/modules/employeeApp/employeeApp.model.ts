@@ -256,8 +256,8 @@ const AppSettingsSchema = new Schema<IAppSettingsDocument>(
       screenshotBlocked: { type: Boolean, default: true },
       enforceStrongPassword: { type: Boolean, default: true },
     },
-    supportContactEmail: { type: String, default: 'app-support@huremaso.com', trim: true },
-    supportContactPhone: { type: String, default: '+1 (800) 555-0199', trim: true },
+    supportContactEmail: { type: String, default: '', trim: true },
+    supportContactPhone: { type: String, default: '', trim: true },
     updatedBy: { type: String, default: 'System Admin', trim: true },
   },
   {

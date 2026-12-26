@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { TimesheetModel } from './timesheet.model';
 import { ITimesheetDocument, TimesheetQueryParams } from './timesheet.types';
 
@@ -26,11 +27,11 @@ export class TimesheetRepository {
     }
 
     if (params.employeeCode) {
-      query.employeeCode = { $regex: params.employeeCode, $options: 'i' };
+      query.employeeCode = { $regex: escapeRegex(String(params.employeeCode)), $options: 'i' };
     }
 
     if (params.companyName) {
-      query.companyName = { $regex: params.companyName, $options: 'i' };
+      query.companyName = { $regex: escapeRegex(String(params.companyName)), $options: 'i' };
     }
 
     if (params.status) {
@@ -38,7 +39,7 @@ export class TimesheetRepository {
     }
 
     if (params.period) {
-      query.period = { $regex: params.period, $options: 'i' };
+      query.period = { $regex: escapeRegex(String(params.period)), $options: 'i' };
     }
 
     if (params.workType) {
@@ -54,38 +55,38 @@ export class TimesheetRepository {
     }
 
     if (params.officeLocation) {
-      query.officeLocation = { $regex: params.officeLocation, $options: 'i' };
+      query.officeLocation = { $regex: escapeRegex(String(params.officeLocation)), $options: 'i' };
     }
 
     if (params.projectName) {
-      query.projectName = { $regex: params.projectName, $options: 'i' };
+      query.projectName = { $regex: escapeRegex(String(params.projectName)), $options: 'i' };
     }
 
     if (params.projectLocation) {
-      query.projectLocation = { $regex: params.projectLocation, $options: 'i' };
+      query.projectLocation = { $regex: escapeRegex(String(params.projectLocation)), $options: 'i' };
     }
 
     if (params.siteLocation) {
-      query.siteLocation = { $regex: params.siteLocation, $options: 'i' };
+      query.siteLocation = { $regex: escapeRegex(String(params.siteLocation)), $options: 'i' };
     }
 
     if (params.siteName) {
       query.$or = [
-        { siteName: { $regex: params.siteName, $options: 'i' } },
-        { projectName: { $regex: params.siteName, $options: 'i' } },
+        { siteName: { $regex: escapeRegex(String(params.siteName)), $options: 'i' } },
+        { projectName: { $regex: escapeRegex(String(params.siteName)), $options: 'i' } },
       ];
     }
 
     if (params.supervisorName) {
-      query.supervisorName = { $regex: params.supervisorName, $options: 'i' };
+      query.supervisorName = { $regex: escapeRegex(String(params.supervisorName)), $options: 'i' };
     }
 
     if (params.assignedField) {
-      query.assignedField = { $regex: params.assignedField, $options: 'i' };
+      query.assignedField = { $regex: escapeRegex(String(params.assignedField)), $options: 'i' };
     }
 
     if (params.location) {
-      query.location = { $regex: params.location, $options: 'i' };
+      query.location = { $regex: escapeRegex(String(params.location)), $options: 'i' };
     }
 
     if (params.date) {
@@ -93,26 +94,26 @@ export class TimesheetRepository {
         { date: params.date },
         { periodStartDate: params.date },
         { periodEndDate: params.date },
-        { period: { $regex: params.date, $options: 'i' } },
+        { period: { $regex: escapeRegex(String(params.date)), $options: 'i' } },
       ];
     }
 
     if (params.search) {
       const s = params.search.trim();
       query.$or = [
-        { employeeName: { $regex: s, $options: 'i' } },
-        { employeeCode: { $regex: s, $options: 'i' } },
-        { projectName: { $regex: s, $options: 'i' } },
-        { siteName: { $regex: s, $options: 'i' } },
-        { location: { $regex: s, $options: 'i' } },
-        { siteLocation: { $regex: s, $options: 'i' } },
-        { officeLocation: { $regex: s, $options: 'i' } },
-        { companyName: { $regex: s, $options: 'i' } },
-        { assignedField: { $regex: s, $options: 'i' } },
-        { jobDescription: { $regex: s, $options: 'i' } },
-        { supervisorName: { $regex: s, $options: 'i' } },
-        { period: { $regex: s, $options: 'i' } },
-        { workDetails: { $regex: s, $options: 'i' } },
+        { employeeName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { employeeCode: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { projectName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { siteName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { location: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { siteLocation: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { officeLocation: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { companyName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { assignedField: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { jobDescription: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { supervisorName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { period: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { workDetails: { $regex: escapeRegex(String(s)), $options: 'i' } },
       ];
     }
 

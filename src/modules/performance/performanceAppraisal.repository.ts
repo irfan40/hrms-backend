@@ -1,4 +1,4 @@
-import { FilterQuery } from 'mongoose';
+import { QueryFilter } from 'mongoose';
 import { PerformanceAppraisalModel } from './performanceAppraisal.model';
 import { AppraisalCycleModel } from './appraisalCycle.model';
 import {
@@ -21,10 +21,10 @@ export class PerformanceAppraisalRepository {
     const limit = Math.max(1, Math.min(100, Number(params.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<IPerformanceAppraisalDocument> = {};
+    const filter: QueryFilter<IPerformanceAppraisalDocument> = {};
 
     if (params.status && params.status !== 'All') {
-      filter.status = params.status;
+      filter.status = params.status as IPerformanceAppraisalDocument['status'];
     }
 
     if (params.department && params.department !== 'All') {
@@ -112,10 +112,10 @@ export class PerformanceAppraisalRepository {
 
     const completed = records.filter((r) => r.status === 'Completed' || r.status === 'Approved').length;
     const avgScore = records.reduce((acc, r) => acc + (r.reportsAi?.overallAiScore || 4.5), 0) / total;
-    const avgPunctuality = records.reduce((acc, r) => acc + (r.attendanceTime?.punctualityScore || 95), 0) / total;
+    const avgPunctuality = records.reduce((acc, r) => acc + (r.attendanceTime?.punctualityScore || 0), 0) / total;
     const topPerformers = records.filter((r) => (r.reportsAi?.overallAiScore || 0) >= 4.7).length;
     const hiPo = records.filter((r) => r.strategy?.hipoTrack?.nominated).length;
-    const avgRisk = records.reduce((acc, r) => acc + (r.analyticsAi?.attritionRiskPct || 2.5), 0) / total;
+    const avgRisk = records.reduce((acc, r) => acc + (r.analyticsAi?.attritionRiskPct || 0), 0) / total;
 
     return {
       totalAppraisals: total,

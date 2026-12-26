@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -60,27 +61,27 @@ export const createEmployeeBaseSchema = z.object({
   lastName: z.string().optional(),
   name: z.string().optional(),
   email: z.string().email('Invalid email address').optional(),
-  phone: z.string().optional().default('+1-555-0199'),
-  department: z.string().optional().default('Software'),
+  phone: z.string().optional(),
+  department: z.string().optional(),
   departmentId: mongoIdSchema.optional(),
-  jobTitle: z.string().optional().default('Engineering'),
+  jobTitle: z.string().optional(),
   jobTitleId: mongoIdSchema.optional(),
-  subUnit: z.string().optional().default('Software'),
-  location: z.string().optional().default('Kochi'),
+  subUnit: z.string().optional(),
+  location: z.string().optional(),
   locationId: mongoIdSchema.optional(),
   supervisor: z.string().optional().default(''),
   supervisorId: mongoIdSchema.optional(),
-  employmentStatus: z.string().optional().default('Full-Time'),
-  attendanceStatus: z.string().optional().default('Present'),
+  employmentStatus: z.string().optional(),
+  attendanceStatus: z.string().optional(),
   category: z.enum(['staff', 'probation', 'training', 'interns']).optional().default('staff'),
   isTerminated: z.boolean().optional().default(false),
   otherId: z.string().optional().default(''),
   licenseNumber: z.string().optional().default(''),
   licenseExpiry: z.string().optional().default(''),
   nationality: z.string().optional().default(''),
-  maritalStatus: z.string().optional().default('Single'),
+  maritalStatus: z.string().optional(),
   dob: z.string().optional().default(''),
-  gender: z.string().optional().default('Female'),
+  gender: z.string().optional(),
   bloodType: z.string().optional().default(''),
   customField: z.string().optional().default(''),
   avatar: z.string().optional(),
@@ -100,7 +101,7 @@ export const createEmployeeSchema = createEmployeeBaseSchema.refine(
   }
 );
 
-export const updateEmployeeSchema = createEmployeeBaseSchema.partial();
+export const updateEmployeeSchema = partialUpdate(createEmployeeBaseSchema);
 
 export const queryEmployeeSchema = z.object({
   search: z.string().optional(),

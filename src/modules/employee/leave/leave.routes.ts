@@ -1,5 +1,10 @@
 import { Router } from 'express';
 import { leaveController } from './leave.controller';
+import { requireRole } from '../../../common/middlewares/authMiddleware';
+
+// Everyone may request leave, see their own requests and balances, and cancel their own
+// pending leave (enforced in the service). Approvals need an approver role; configuration,
+// assignment and entitlements need HR.
 
 const router = Router();
 
@@ -15,7 +20,7 @@ router
 
 router
   .route('/assign')
-  .post(leaveController.assignLeave);
+  .post(requireRole('HR'), leaveController.assignLeave);
 
 // Balances
 router
@@ -25,80 +30,80 @@ router
 // Entitlements
 router
   .route('/entitlements')
-  .post(leaveController.addEntitlement)
-  .get(leaveController.getEntitlements);
+  .post(requireRole('HR'), leaveController.addEntitlement)
+  .get(requireRole('HR', 'Manager'), leaveController.getEntitlements);
 
 // Reports
 router
   .route('/reports/usage')
-  .get(leaveController.getLeaveUsageReport);
+  .get(requireRole('HR', 'Manager'), leaveController.getLeaveUsageReport);
 
 // Configuration - Period
 router
   .route('/config/period')
   .get(leaveController.getLeavePeriod)
-  .post(leaveController.saveLeavePeriod)
-  .put(leaveController.saveLeavePeriod);
+  .post(requireRole('HR'), leaveController.saveLeavePeriod)
+  .put(requireRole('HR'), leaveController.saveLeavePeriod);
 
 router
   .route('/period')
   .get(leaveController.getLeavePeriod)
-  .post(leaveController.saveLeavePeriod)
-  .put(leaveController.saveLeavePeriod);
+  .post(requireRole('HR'), leaveController.saveLeavePeriod)
+  .put(requireRole('HR'), leaveController.saveLeavePeriod);
 
 // Configuration - Leave Types
 router
   .route('/config/types')
   .get(leaveController.getLeaveTypes)
-  .post(leaveController.createLeaveType);
+  .post(requireRole('HR'), leaveController.createLeaveType);
 
 router
   .route('/types')
   .get(leaveController.getLeaveTypes)
-  .post(leaveController.createLeaveType);
+  .post(requireRole('HR'), leaveController.createLeaveType);
 
 router
   .route('/config/types/:id')
-  .put(leaveController.updateLeaveType)
-  .delete(leaveController.deleteLeaveType);
+  .put(requireRole('HR'), leaveController.updateLeaveType)
+  .delete(requireRole('HR'), leaveController.deleteLeaveType);
 
 router
   .route('/types/:id')
-  .put(leaveController.updateLeaveType)
-  .delete(leaveController.deleteLeaveType);
+  .put(requireRole('HR'), leaveController.updateLeaveType)
+  .delete(requireRole('HR'), leaveController.deleteLeaveType);
 
 // Configuration - Work Week
 router
   .route('/config/work-week')
   .get(leaveController.getWorkWeek)
-  .post(leaveController.saveWorkWeek)
-  .put(leaveController.saveWorkWeek);
+  .post(requireRole('HR'), leaveController.saveWorkWeek)
+  .put(requireRole('HR'), leaveController.saveWorkWeek);
 
 router
   .route('/work-week')
   .get(leaveController.getWorkWeek)
-  .post(leaveController.saveWorkWeek)
-  .put(leaveController.saveWorkWeek);
+  .post(requireRole('HR'), leaveController.saveWorkWeek)
+  .put(requireRole('HR'), leaveController.saveWorkWeek);
 
 // Holidays
 router
   .route('/holidays')
   .get(leaveController.getHolidays)
-  .post(leaveController.createHoliday);
+  .post(requireRole('HR'), leaveController.createHoliday);
 
 router
   .route('/config/holidays')
   .get(leaveController.getHolidays)
-  .post(leaveController.createHoliday);
+  .post(requireRole('HR'), leaveController.createHoliday);
 
 router
   .route('/holidays/:id')
-  .put(leaveController.updateHoliday)
-  .delete(leaveController.deleteHoliday);
+  .put(requireRole('HR'), leaveController.updateHoliday)
+  .delete(requireRole('HR'), leaveController.deleteHoliday);
 
 router
   .route('/config/holidays/:id')
-  .put(leaveController.updateHoliday)
-  .delete(leaveController.deleteHoliday);
+  .put(requireRole('HR'), leaveController.updateHoliday)
+  .delete(requireRole('HR'), leaveController.deleteHoliday);
 
 export default router;

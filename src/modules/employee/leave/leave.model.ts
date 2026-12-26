@@ -121,6 +121,11 @@ const LeaveRequestSchema = new Schema<ILeaveRequest>(
     },
     comments: { type: String, default: '', trim: true },
     dateRequested: { type: String, default: () => new Date().toISOString().split('T')[0] },
+    // Who asked and who decided (User ids), for the approval trail.
+    requestedBy: { type: String },
+    decidedBy: { type: String },
+    decidedByName: { type: String },
+    decidedAt: { type: Date },
   },
   {
     timestamps: true,

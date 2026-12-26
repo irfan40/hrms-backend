@@ -174,7 +174,7 @@ const aiConversationSchema = new Schema<IAIConversationDocument>(
   {
     conversationId: { type: String, required: true, unique: true, index: true },
     userId: { type: String, required: true, trim: true, index: true },
-    userName: { type: String, default: 'Sarah Joseph' },
+    userName: { type: String, default: '' },
     title: { type: String, default: 'HR Conversation' },
     messages: { type: [chatMessageSchema], default: [] },
     lastActivity: { type: String, default: () => new Date().toISOString() },

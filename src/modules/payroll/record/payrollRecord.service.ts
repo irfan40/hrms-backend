@@ -25,7 +25,7 @@ export class PayrollRecordService {
 
   async create(data: CreatePayrollRecordDTO): Promise<IPayrollRecordDocument> {
     const calc = payrollCalculationService.calculate({
-      basicSalary: data.basicSalary || data.amount || 2500,
+      basicSalary: data.basicSalary || data.amount || 0,
       allowances: data.allowances,
       bonuses: data.bonuses,
       incentives: data.incentives,
@@ -99,7 +99,7 @@ export class PayrollRecordService {
     id: string,
     status: 'Approved' | 'Rejected',
     approvalRemarks?: string,
-    approvedBy: string = 'HR Finance'
+    approvedBy: string = ''
   ): Promise<IPayrollRecordDocument> {
     const record = await this.getById(id);
     const payOnRequestDetails = {

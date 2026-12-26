@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -18,9 +19,9 @@ export const createDocumentSchema = z.object({
   employeeId: z.string().optional(),
   fileUrl: z.string().optional().default(''),
   fileType: z.string().optional().default('PDF'),
-  fileSize: z.number().optional().default(1024),
+  fileSize: z.number().optional().default(0),
   status: z.string().optional().default('Active'),
   expiryDate: z.string().optional().default(''),
 });
 
-export const updateDocumentSchema = createDocumentSchema.partial();
+export const updateDocumentSchema = partialUpdate(createDocumentSchema);

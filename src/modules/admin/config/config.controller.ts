@@ -56,13 +56,7 @@ export class ConfigurationController {
   testLdap = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const validated = testLdapSchema.parse(req.body);
-      const result = await this.service.testLdap(validated);
-      sendResponse({
-        res,
-        statusCode: 200,
-        message: result.message,
-        data: result,
-      });
+      await this.service.testLdap(validated); // always refuses: LDAP is not implemented
     } catch (err) {
       next(err);
     }

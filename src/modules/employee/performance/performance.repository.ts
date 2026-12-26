@@ -1,3 +1,4 @@
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 import { PerformanceReviewModel, PerformanceTrackerModel } from './performance.model';
 import { IPerformanceReview, IPerformanceTracker } from './performance.types';
 
@@ -5,7 +6,7 @@ export class PerformanceRepository {
   // Reviews
   async getReviews(filter: any = {}): Promise<IPerformanceReview[]> {
     const reviews = await PerformanceReviewModel.find(filter).sort({ createdAt: -1 });
-    if (reviews.length === 0 && Object.keys(filter).length === 0) {
+    if (reviews.length === 0 && Object.keys(filter).length === 0 && demoSeedEnabled()) {
       const sample = [
         {
           employeeName: 'Sarah Johnson',
@@ -57,7 +58,7 @@ export class PerformanceRepository {
   // Trackers
   async getTrackers(filter: any = {}): Promise<IPerformanceTracker[]> {
     const trackers = await PerformanceTrackerModel.find(filter).sort({ createdAt: -1 });
-    if (trackers.length === 0 && Object.keys(filter).length === 0) {
+    if (trackers.length === 0 && Object.keys(filter).length === 0 && demoSeedEnabled()) {
       const sample = [
         {
           trackerName: 'Tracker for paul',

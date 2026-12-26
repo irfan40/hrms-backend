@@ -5,6 +5,8 @@ export interface IDashboardFilter {
   location?: string;
   subUnit?: string;
   employeeId?: string;
+  /** Display name of the signed-in user, used when no employee record is linked. */
+  userName?: string;
 }
 
 export interface ITimeWeeklyDayMetric {
@@ -137,7 +139,8 @@ export interface IDashboardOverviewResponse {
   timeAtWork: ITimeAtWorkMetric;
   workforce: IWorkforceMetrics;
   attendanceLeave: IAttendanceLeaveMetrics;
-  payroll: IPayrollMetrics;
+  /** Omitted (null) for anyone but HR and Admin. */
+  payroll: IPayrollMetrics | null;
   recruitment: IRecruitmentOnboardingMetrics;
   performance: IPerformanceMetrics;
   myActions: IMyActionsMetrics;
@@ -152,5 +155,6 @@ export interface IDashboardSummaryMetrics {
   onLeaveToday: number;
   openVacancies: number;
   pendingActionsTotal: number;
-  monthlyPayrollTotal: number;
+  /** Omitted (null) for anyone but HR and Admin. */
+  monthlyPayrollTotal: number | null;
 }

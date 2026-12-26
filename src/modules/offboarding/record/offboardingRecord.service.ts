@@ -1,3 +1,4 @@
+import { uniqueRef } from '../../../common/utils/uniqueRef';
 import { offboardingRecordRepository, OffboardingRecordRepository } from './offboardingRecord.repository';
 import {
   IOffboardingRecordDocument,
@@ -29,7 +30,7 @@ export class OffboardingRecordService {
   }
 
   async create(data: CreateOffboardingRecordDTO): Promise<IOffboardingRecordDocument> {
-    const recordId = `OFF-${Math.floor(100 + Math.random() * 900)}`;
+    const recordId = uniqueRef('OFF');
     const exitDate = data.exitDate || data.lastWorkingDate || new Date(Date.now() + 30 * 86400000).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
     const lastWorkingDate = data.lastWorkingDate || exitDate;
     const resignationDate = data.resignationDate || new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
@@ -219,17 +220,17 @@ export class OffboardingRecordService {
     const record = await this.getById(id);
     const existing = record.settlement || {};
 
-    const basicSalary = settlementData.basicSalary ?? existing.basicSalary ?? 10000;
+    const basicSalary = settlementData.basicSalary ?? existing.basicSalary ?? 0;
     const unpaidSalary = settlementData.unpaidSalary ?? existing.unpaidSalary ?? 0;
-    const allowances = settlementData.allowances ?? existing.allowances ?? 2000;
-    const bonuses = settlementData.bonuses ?? existing.bonuses ?? 1500;
+    const allowances = settlementData.allowances ?? existing.allowances ?? 0;
+    const bonuses = settlementData.bonuses ?? existing.bonuses ?? 0;
     const otherCompensation = settlementData.otherCompensation ?? existing.otherCompensation ?? 0;
-    const leaveEncashmentAmount = settlementData.leaveEncashmentAmount ?? existing.leaveEncashmentAmount ?? 5000;
-    const gratuityAmount = settlementData.gratuityAmount ?? existing.gratuityAmount ?? 10000;
-    const noticePeriodSalary = settlementData.noticePeriodSalary ?? existing.noticePeriodSalary ?? 5000;
+    const leaveEncashmentAmount = settlementData.leaveEncashmentAmount ?? existing.leaveEncashmentAmount ?? 0;
+    const gratuityAmount = settlementData.gratuityAmount ?? existing.gratuityAmount ?? 0;
+    const noticePeriodSalary = settlementData.noticePeriodSalary ?? existing.noticePeriodSalary ?? 0;
     const pendingSalaryAmount = settlementData.pendingSalaryAmount ?? existing.pendingSalaryAmount ?? 0;
-    const pendingExpenseAmount = settlementData.pendingExpenseAmount ?? existing.pendingExpenseAmount ?? 500;
-    const otherBenefits = settlementData.otherBenefits ?? existing.otherBenefits ?? 1000;
+    const pendingExpenseAmount = settlementData.pendingExpenseAmount ?? existing.pendingExpenseAmount ?? 0;
+    const otherBenefits = settlementData.otherBenefits ?? existing.otherBenefits ?? 0;
 
     // Gross exit payout sum
     const grossPayout = settlementData.grossPayout ?? (

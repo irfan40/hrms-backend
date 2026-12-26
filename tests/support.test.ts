@@ -2,6 +2,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { config } from '../src/common/config/env';
 import {
   SupportTicketModel,
   SupportMaintenanceModel,
@@ -9,6 +10,9 @@ import {
   SupportContactRequestModel,
   SupportAgentModel,
 } from '../src/modules/support/support.model';
+
+// These suites exercise the sample-data seeders, which only run in demo mode.
+config.ENABLE_DEMO_SEED = true;
 
 let mongoServer: MongoMemoryServer | null = null;
 const TEST_DB_URI = process.env.MONGODB_TEST_URI || 'mongodb://127.0.0.1:27017/hr_module_support_test';
@@ -73,7 +77,7 @@ describe('Support Module Complete Integration Tests (/api/v1/support)', () => {
       expect(res.body.data.unassignedTickets).toBe(0);
       expect(res.body.data.averageResponseTimeHours).toBe(0);
       expect(res.body.data.averageResolutionTimeHours).toBe(0);
-      expect(res.body.data.slaAdherenceRate).toBe(100);
+      expect(res.body.data.slaAdherenceRate).toBe(0);
       expect(res.body.data.categoryBreakdown).toEqual([]);
       expect(res.body.data.priorityBreakdown).toEqual([]);
       expect(res.body.data.recentTickets).toEqual([]);

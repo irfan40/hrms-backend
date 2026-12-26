@@ -12,7 +12,7 @@ export class TimePayrollController {
         total: result.total,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to fetch time payroll records',
       });
@@ -35,7 +35,7 @@ export class TimePayrollController {
         data: record,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to fetch time payroll record',
       });
@@ -50,7 +50,7 @@ export class TimePayrollController {
         data: summary,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to fetch time payroll summary',
       });
@@ -66,7 +66,7 @@ export class TimePayrollController {
         data: created,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to create time payroll record',
       });
@@ -90,7 +90,7 @@ export class TimePayrollController {
         data: updated,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to update time payroll record',
       });
@@ -113,7 +113,7 @@ export class TimePayrollController {
         message: 'Time payroll record deleted successfully',
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to delete time payroll record',
       });
@@ -130,7 +130,7 @@ export class TimePayrollController {
         data: result,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to calculate time payroll',
       });
@@ -147,7 +147,7 @@ export class TimePayrollController {
         data: feed,
       });
     } catch (error: any) {
-      res.status(500).json({
+      res.status(error?.statusCode || error?.status || 500).json({
         success: false,
         message: error.message || 'Failed to export time payroll feed',
       });

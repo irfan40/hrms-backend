@@ -1,3 +1,5 @@
+import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 import mongoose from 'mongoose';
 import { documentRepository, DocumentRepository } from './document.repository';
 import { DocumentFolderModel } from './document.model';
@@ -14,7 +16,7 @@ export class DocumentService {
   }
 
   async createFolder(name: string, description?: string): Promise<IDocumentFolder> {
-    const existing = await DocumentFolderModel.findOne({ name: new RegExp(`^${name}$`, 'i') });
+    const existing = await DocumentFolderModel.findOne({ name: new RegExp(`^${escapeRegex(String(name))}$`, 'i') });
     if (existing) {
       throw AppError.badRequest('Folder with this name already exists');
     }
@@ -58,7 +60,7 @@ export class DocumentService {
       employeeRef: employee?._id,
       fileUrl: data.fileUrl || '',
       fileType: data.fileType || 'PDF',
-      fileSize: data.fileSize || 1024,
+      fileSize: data.fileSize || 0,
       status: data.status || 'Active',
       expiryDate: data.expiryDate || '',
       modified: new Date().toISOString().split('T')[0],
@@ -80,7 +82,7 @@ export class DocumentService {
   }): Promise<IEmployeeDocument[]> {
     const query: any = {};
     if (filter.category && filter.category !== 'all' && filter.category !== 'All Documents') {
-      query.category = { $regex: filter.category, $options: 'i' };
+      query.category = { $regex: escapeRegex(String(filter.category)), $options: 'i' };
     }
     if (filter.folderId) {
       query.folderId = filter.folderId;
@@ -90,12 +92,12 @@ export class DocumentService {
     }
     if (filter.search) {
       query.$or = [
-        { name: { $regex: filter.search, $options: 'i' } },
-        { category: { $regex: filter.search, $options: 'i' } },
+        { name: { $regex: escapeRegex(String(filter.search)), $options: 'i' } },
+        { category: { $regex: escapeRegex(String(filter.search)), $options: 'i' } },
       ];
     }
     const docs = await this.repo.findDocuments(query);
-    if (docs.length === 0 && !filter.search && !filter.category) {
+    if (docs.length === 0 && !filter.search && !filter.category && demoSeedEnabled()) {
       const sample = [
         { name: 'Employee Agreement Template', category: 'Legal Documents', fileType: 'PDF', fileSize: 2048, modified: '2026-02-10' },
         { name: 'Travel Policy 2024', category: 'Travel Documents', fileType: 'PDF', fileSize: 1024, modified: '2026-01-15' },

@@ -64,9 +64,9 @@ export const createBenefitSchemeSchema = z.object({
 }).transform((data) => ({
   ...data,
   title: data.title || data.name || 'Untitled Benefit',
-  description: data.description || 'Corporate benefit scheme',
-  annualLimit: data.annualLimit ?? data.maxLimit ?? 5000,
-  maxAmount: data.maxAmount ?? data.maxLimit ?? 2500,
+  description: data.description || '',
+  annualLimit: data.annualLimit ?? data.maxLimit ?? 0,
+  maxAmount: data.maxAmount ?? data.maxLimit ?? 0,
   eligibilityCriteria: data.eligibilityCriteria || data.eligibility || 'All employees',
 }));
 

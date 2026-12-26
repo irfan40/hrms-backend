@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -13,19 +14,19 @@ export const createPayGradeSchema = z.object({
   minSalary: z.number().nonnegative().optional(),
   maxSalary: z.number().nonnegative().optional(),
 });
-export const updatePayGradeSchema = createPayGradeSchema.partial();
+export const updatePayGradeSchema = partialUpdate(createPayGradeSchema);
 
 // 2. Employment Statuses
 export const createEmpStatusSchema = z.object({
   status: z.string().trim().min(1, 'Status is required'),
 });
-export const updateEmpStatusSchema = createEmpStatusSchema.partial();
+export const updateEmpStatusSchema = partialUpdate(createEmpStatusSchema);
 
 // 3. Job Categories
 export const createJobCategorySchema = z.object({
   category: z.string().trim().min(1, 'Category is required'),
 });
-export const updateJobCategorySchema = createJobCategorySchema.partial();
+export const updateJobCategorySchema = partialUpdate(createJobCategorySchema);
 
 // 4. Work Shifts
 export const createWorkShiftSchema = z.object({
@@ -34,17 +35,17 @@ export const createWorkShiftSchema = z.object({
   to: z.string().trim().optional().default('05:00 PM'),
   hours: z.string().trim().optional().default('9.00'),
 });
-export const updateWorkShiftSchema = createWorkShiftSchema.partial();
+export const updateWorkShiftSchema = partialUpdate(createWorkShiftSchema);
 
 // 5. Locations (JobConfig Standalone)
 export const createLocationSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   city: z.string().trim().min(1, 'City is required'),
   country: z.string().trim().min(1, 'Country is required').optional().default('United States'),
-  phone: z.string().trim().optional().default('+1-555-0100'),
+  phone: z.string().trim().optional().default(''),
   employees: z.number().nonnegative().optional().default(0),
 });
-export const updateLocationSchema = createLocationSchema.partial();
+export const updateLocationSchema = partialUpdate(createLocationSchema);
 
 // 6. Departments
 export const createDepartmentSchema = z.object({
@@ -53,4 +54,4 @@ export const createDepartmentSchema = z.object({
   head: z.string().trim().optional().default('Unassigned'),
   employeeCount: z.number().nonnegative().optional().default(0),
 });
-export const updateDepartmentSchema = createDepartmentSchema.partial();
+export const updateDepartmentSchema = partialUpdate(createDepartmentSchema);

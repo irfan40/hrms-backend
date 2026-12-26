@@ -1,4 +1,6 @@
-import { FilterQuery } from 'mongoose';
+import { escapeRegex } from '../../common/utils/regex';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
+import { QueryFilter } from 'mongoose';
 import { supportRepository, SupportRepository } from './support.repository';
 import {
   ISupportTicket,
@@ -105,7 +107,7 @@ export class SupportService {
 
     const slaAdherenceRate = total > 0
       ? parseFloat(((slaCompliantCount / total) * 100).toFixed(1))
-      : 100;
+      : 0;
 
     const categoryBreakdown = total > 0
       ? raw.categoryAgg.map((item: { _id: string; count: number }) => ({
@@ -160,7 +162,7 @@ export class SupportService {
     const limit = filterParams.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<ISupportTicketDocument> = {};
+    const filter: QueryFilter<ISupportTicketDocument> = {};
 
     if (filterParams.status && filterParams.status !== 'All') {
       filter.status = filterParams.status as any;
@@ -183,13 +185,13 @@ export class SupportService {
     if (filterParams.search) {
       const q = filterParams.search.trim();
       filter.$or = [
-        { ticketNumber: { $regex: q, $options: 'i' } },
-        { subject: { $regex: q, $options: 'i' } },
-        { requesterName: { $regex: q, $options: 'i' } },
-        { requesterEmail: { $regex: q, $options: 'i' } },
-        { description: { $regex: q, $options: 'i' } },
-        { category: { $regex: q, $options: 'i' } },
-        { assignedAgent: { $regex: q, $options: 'i' } },
+        { ticketNumber: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { subject: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { requesterName: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { requesterEmail: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { description: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { category: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { assignedAgent: { $regex: escapeRegex(String(q)), $options: 'i' } },
       ];
     }
     if (filterParams.fromDate || filterParams.toDate) {
@@ -477,7 +479,7 @@ export class SupportService {
     const limit = filterParams.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<ISupportMaintenanceDocument> = {};
+    const filter: QueryFilter<ISupportMaintenanceDocument> = {};
     if (filterParams.status && filterParams.status !== 'All') {
       filter.status = filterParams.status as any;
     }
@@ -486,9 +488,9 @@ export class SupportService {
     }
     if (filterParams.search) {
       filter.$or = [
-        { system: { $regex: filterParams.search, $options: 'i' } },
-        { title: { $regex: filterParams.search, $options: 'i' } },
-        { description: { $regex: filterParams.search, $options: 'i' } },
+        { system: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { title: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { description: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
       ];
     }
 
@@ -560,16 +562,16 @@ export class SupportService {
     const limit = filterParams.limit || 20;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<ISupportHelpArticleDocument> = { isPublished: true };
+    const filter: QueryFilter<ISupportHelpArticleDocument> = { isPublished: true };
     if (filterParams.category && filterParams.category !== 'All') {
       filter.category = filterParams.category;
     }
     if (filterParams.search) {
       filter.$or = [
-        { title: { $regex: filterParams.search, $options: 'i' } },
-        { question: { $regex: filterParams.search, $options: 'i' } },
-        { answer: { $regex: filterParams.search, $options: 'i' } },
-        { tags: { $in: [new RegExp(filterParams.search, 'i')] } },
+        { title: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { question: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { answer: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { tags: { $in: [new RegExp(escapeRegex(String(filterParams.search)), 'i')] } },
       ];
     }
 
@@ -630,7 +632,7 @@ export class SupportService {
 
   async listSupportAgents(): Promise<ISupportAgent[]> {
     const agentCount = await this.repo.countAgents();
-    if (agentCount === 0) {
+    if (agentCount === 0 && demoSeedEnabled()) {
       const defaultAgents = [
         {
           name: 'David Vance',
@@ -686,11 +688,11 @@ export class SupportService {
       agents.map(async (agent: any) => {
         const [assignedTicketCount, resolvedTicketCount] = await Promise.all([
           this.repo.countTickets({
-            assignedAgent: { $regex: agent.name, $options: 'i' },
+            assignedAgent: { $regex: escapeRegex(String(agent.name)), $options: 'i' },
             status: { $in: ['Open', 'In Progress', 'Pending', 'Reopened'] },
           }),
           this.repo.countTickets({
-            assignedAgent: { $regex: agent.name, $options: 'i' },
+            assignedAgent: { $regex: escapeRegex(String(agent.name)), $options: 'i' },
             status: { $in: ['Resolved', 'Closed'] },
           }),
         ]);
@@ -732,7 +734,7 @@ export class SupportService {
     const limit = filterParams.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<ISupportContactRequestDocument> = {};
+    const filter: QueryFilter<ISupportContactRequestDocument> = {};
     if (filterParams.status && filterParams.status !== 'All') {
       filter.status = filterParams.status as any;
     }
@@ -741,10 +743,10 @@ export class SupportService {
     }
     if (filterParams.search) {
       filter.$or = [
-        { requesterName: { $regex: filterParams.search, $options: 'i' } },
-        { requesterEmail: { $regex: filterParams.search, $options: 'i' } },
-        { subject: { $regex: filterParams.search, $options: 'i' } },
-        { message: { $regex: filterParams.search, $options: 'i' } },
+        { requesterName: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { requesterEmail: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { subject: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { message: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
       ];
     }
 
@@ -795,6 +797,7 @@ export class SupportService {
   // ================= 6. EXPLICIT SEED HELPER =================
 
   async seedInitialData() {
+    if (!demoSeedEnabled()) throw new AppError('Demo data seeding is disabled on this server', 403);
     const ticketCount = await this.repo.countTickets();
     if (ticketCount === 0) {
       const defaultTickets = [
@@ -993,7 +996,7 @@ export class SupportService {
   // ================= 6. MISCELLANEOUS REQUESTS =================
 
   async listMiscellaneousRequests(query: any = {}) {
-    const filter: FilterQuery<any> = {};
+    const filter: QueryFilter<any> = {};
 
     const statusVal = query.status;
     if (statusVal && statusVal !== 'All' && statusVal !== 'all') {
@@ -1026,7 +1029,7 @@ export class SupportService {
 
     const empVal = query.employee || query.name;
     if (empVal && empVal !== 'All' && empVal !== 'all') {
-      const empFilter = { $or: [{ employee: new RegExp(empVal, 'i') }, { name: new RegExp(empVal, 'i') }] };
+      const empFilter = { $or: [{ employee: new RegExp(escapeRegex(String(empVal)), 'i') }, { name: new RegExp(escapeRegex(String(empVal)), 'i') }] };
       if (filter.$and) {
         filter.$and.push(empFilter);
       } else if (filter.$or) {
@@ -1039,7 +1042,7 @@ export class SupportService {
 
     if (query.search && query.search.trim()) {
       const q = query.search.trim();
-      const sRegex = new RegExp(q, 'i');
+      const sRegex = new RegExp(escapeRegex(String(q)), 'i');
       const searchCondition = {
         $or: [
           { requestId: sRegex },
@@ -1211,11 +1214,7 @@ export class SupportService {
         `Status transitioned to ${status}`,
     };
 
-    updatePayload.$push = { auditHistory: auditEntry };
-
-    const isObjectId = id.match(/^[0-9a-fA-F]{24}$/);
-    const query = isObjectId ? { _id: id } : { requestId: id };
-    const updated = await (this.repo as any).updateMiscellaneousRequest(id, updatePayload);
+    const updated = await this.repo.updateMiscellaneousRequest(id, updatePayload);
     await this.repo.appendMiscellaneousAuditHistory(id, auditEntry);
 
     const refreshed = await this.repo.findMiscellaneousRequestById(id);

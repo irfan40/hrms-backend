@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid MongoDB ObjectId');
 
@@ -17,7 +18,7 @@ export const createTaskSchema = z.object({
   createdBy: z.string().optional(),
 });
 
-export const updateTaskSchema = createTaskSchema.partial();
+export const updateTaskSchema = partialUpdate(createTaskSchema);
 
 export const moveTaskSchema = z.object({
   column: z.enum(['new-task', 'scheduled', 'in-progress', 'completed']),
@@ -34,7 +35,7 @@ export const createTodoSchema = z.object({
   employeeId: objectIdSchema.optional(),
 });
 
-export const updateTodoSchema = createTodoSchema.partial();
+export const updateTodoSchema = partialUpdate(createTodoSchema);
 
 export const toggleTodoSchema = z.object({
   completed: z.boolean().optional(),

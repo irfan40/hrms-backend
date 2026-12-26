@@ -1,5 +1,7 @@
+import { escapeRegex } from '../../common/utils/regex';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 import os from 'os';
-import mongoose, { FilterQuery } from 'mongoose';
+import mongoose, { QueryFilter } from 'mongoose';
 import { maintenanceRepository, MaintenanceRepository } from './maintenance.repository';
 import {
   IMaintenanceTicket,
@@ -33,7 +35,7 @@ export class MaintenanceService {
     const limit = filterParams.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<IMaintenanceTicketDocument> = {};
+    const filter: QueryFilter<IMaintenanceTicketDocument> = {};
 
     if (filterParams.status && filterParams.status !== 'All') {
       filter.status = filterParams.status as any;
@@ -53,12 +55,12 @@ export class MaintenanceService {
     if (filterParams.search) {
       const q = filterParams.search;
       filter.$or = [
-        { ticketNumber: { $regex: q, $options: 'i' } },
-        { title: { $regex: q, $options: 'i' } },
-        { description: { $regex: q, $options: 'i' } },
-        { requesterName: { $regex: q, $options: 'i' } },
-        { category: { $regex: q, $options: 'i' } },
-        { department: { $regex: q, $options: 'i' } },
+        { ticketNumber: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { title: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { description: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { requesterName: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { category: { $regex: escapeRegex(String(q)), $options: 'i' } },
+        { department: { $regex: escapeRegex(String(q)), $options: 'i' } },
       ];
     }
 
@@ -503,16 +505,16 @@ export class MaintenanceService {
     const limit = filterParams.limit || 10;
     const skip = (page - 1) * limit;
 
-    const filter: FilterQuery<IHuremasoMaintenanceLogDocument> = {};
+    const filter: QueryFilter<IHuremasoMaintenanceLogDocument> = {};
     if (filterParams.status && filterParams.status !== 'All') {
       filter.status = filterParams.status as any;
     }
     if (filterParams.search) {
       filter.$or = [
-        { title: { $regex: filterParams.search, $options: 'i' } },
-        { description: { $regex: filterParams.search, $options: 'i' } },
-        { category: { $regex: filterParams.search, $options: 'i' } },
-        { performedBy: { $regex: filterParams.search, $options: 'i' } },
+        { title: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { description: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { category: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
+        { performedBy: { $regex: escapeRegex(String(filterParams.search)), $options: 'i' } },
       ];
     }
 
@@ -661,6 +663,7 @@ export class MaintenanceService {
   // ================= 5. EXPLICIT SEEDING HELPER =================
 
   async seedInitialDataIfEmpty() {
+    if (!demoSeedEnabled()) return;
     const count = await this.repo.countTickets();
     if (count === 0) {
       const initialTickets: Array<Partial<IMaintenanceTicket>> = [

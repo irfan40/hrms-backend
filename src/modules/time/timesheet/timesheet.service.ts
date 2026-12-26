@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import { escapeRegex } from '../../../common/utils/regex';
 import { TimesheetRepository, timesheetRepository } from './timesheet.repository';
 import {
   CreateTimesheetDTO,
@@ -70,11 +72,12 @@ export class TimesheetService {
     return { computedRows, totalPeriodHours };
   }
 
-  async saveTimesheet(dto: CreateTimesheetDTO): Promise<ITimesheet> {
+  /** @param signedInEmployeeId the caller's own employee record, used when the request names nobody */
+  async saveTimesheet(dto: CreateTimesheetDTO, signedInEmployeeId?: string): Promise<ITimesheet> {
     let employeeId = dto.employeeId;
     let employeeName = dto.employeeName || '';
     let employeeCode = dto.employeeCode || '';
-    let companyName = dto.companyName || 'HUREMASO Global Technologies';
+    let companyName = dto.companyName || '';
     let jobDescription = dto.jobDescription || '';
     let officeLocation = dto.officeLocation || '';
 
@@ -85,35 +88,38 @@ export class TimesheetService {
         if (!employeeName) employeeName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
         if (!employeeCode) employeeCode = emp.employeeId || '';
         if (!jobDescription) jobDescription = emp.jobTitle || '';
-        if (!officeLocation) officeLocation = emp.location || 'Kochi';
+        if (!officeLocation) officeLocation = emp.location || '';
       }
     } else if (employeeName) {
       const emp = await EmployeeModel.findOne({
         $or: [
-          { name: { $regex: `^${employeeName}$`, $options: 'i' } },
-          { firstName: { $regex: `^${employeeName}$`, $options: 'i' } },
+          { name: { $regex: `^${escapeRegex(String(employeeName))}$`, $options: 'i' } },
+          { firstName: { $regex: `^${escapeRegex(String(employeeName))}$`, $options: 'i' } },
         ],
       });
       if (emp) {
         employeeId = emp._id.toString();
         if (!employeeCode) employeeCode = emp.employeeId || '';
         if (!jobDescription) jobDescription = emp.jobTitle || '';
-        if (!officeLocation) officeLocation = emp.location || 'Kochi';
+        if (!officeLocation) officeLocation = emp.location || '';
       }
     }
 
-    if (!employeeId) {
-      const firstEmp = await EmployeeModel.findOne({ isTerminated: false });
-      if (firstEmp) {
-        employeeId = firstEmp._id.toString();
-        if (!employeeName) employeeName = firstEmp.name || `${firstEmp.firstName || ''} ${firstEmp.lastName || ''}`.trim();
-        if (!employeeCode) employeeCode = firstEmp.employeeId || '';
-        if (!jobDescription) jobDescription = firstEmp.jobTitle || '';
-        if (!officeLocation) officeLocation = firstEmp.location || 'Kochi';
-      } else {
-        employeeName = employeeName || 'Employee';
-        employeeCode = employeeCode || 'EMP-001';
+    // With nobody named, the hours are the caller's own; they are never booked to anyone else.
+    if (!employeeId && !employeeName && signedInEmployeeId) {
+      const self = mongoose.Types.ObjectId.isValid(signedInEmployeeId)
+        ? await EmployeeModel.findById(signedInEmployeeId)
+        : await EmployeeModel.findOne({ employeeId: signedInEmployeeId });
+      if (self) {
+        employeeId = self._id.toString();
+        employeeName = self.name || `${self.firstName || ''} ${self.lastName || ''}`.trim();
+        if (!employeeCode) employeeCode = self.employeeId || '';
+        if (!jobDescription) jobDescription = self.jobTitle || '';
+        if (!officeLocation) officeLocation = self.location || '';
       }
+    }
+    if (!employeeId) {
+      throw AppError.badRequest('Choose the employee this timesheet belongs to');
     }
 
     const todayStr = new Date().toISOString().split('T')[0];

@@ -62,7 +62,7 @@ const VacancySchema = new Schema<IVacancyDocument>(
   }
 );
 
-VacancySchema.pre('save', function (this: any, next: any) {
+VacancySchema.pre('save', function (this: any) {
   if (!this.jobTitle && this.title) this.jobTitle = this.title;
   if (!this.title && this.jobTitle) this.title = this.jobTitle;
   if (!this.numberOfPositions && this.noOfOpenings) this.numberOfPositions = this.noOfOpenings;
@@ -75,7 +75,6 @@ VacancySchema.pre('save', function (this: any, next: any) {
   if ((!this.skillsRequired || this.skillsRequired.length === 0) && this.skills && this.skills.length > 0) {
     this.skillsRequired = this.skills;
   }
-  next();
 });
 
 VacancySchema.index({ jobTitle: 'text', title: 'text', department: 'text', description: 'text' });

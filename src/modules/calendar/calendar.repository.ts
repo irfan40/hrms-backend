@@ -1,5 +1,7 @@
+import { escapeRegex } from '../../common/utils/regex';
 import { CalendarEventModel } from './calendar.model';
 import { ICalendarEventDocument, CalendarEventQueryParams } from './calendar.types';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class CalendarRepository {
   async create(data: Partial<ICalendarEventDocument>): Promise<ICalendarEventDocument> {
@@ -22,9 +24,9 @@ export class CalendarRepository {
   async checkDuplicateHoliday(name: string, date: string, applicableScope = 'Company Wide'): Promise<boolean> {
     const existing = await CalendarEventModel.findOne({
       type: { $regex: '^holiday$', $options: 'i' },
-      title: { $regex: `^${name.trim()}$`, $options: 'i' },
+      title: { $regex: `^${escapeRegex(String(name.trim()))}$`, $options: 'i' },
       date: date.trim(),
-      applicableScope: { $regex: `^${applicableScope.trim()}$`, $options: 'i' },
+      applicableScope: { $regex: `^${escapeRegex(String(applicableScope.trim()))}$`, $options: 'i' },
     });
     return !!existing;
   }
@@ -39,7 +41,7 @@ export class CalendarRepository {
       status: { $ne: 'Cancelled' },
     };
     if (type && type.toLowerCase() !== 'all') {
-      query.type = { $regex: `^${type}$`, $options: 'i' };
+      query.type = { $regex: `^${escapeRegex(String(type))}$`, $options: 'i' };
     }
     return CalendarEventModel.find(query)
       .populate('employeeId')
@@ -53,29 +55,29 @@ export class CalendarRepository {
     if (params.search) {
       const s = params.search.trim();
       query.$or = [
-        { title: { $regex: s, $options: 'i' } },
-        { location: { $regex: s, $options: 'i' } },
-        { description: { $regex: s, $options: 'i' } },
-        { organizer: { $regex: s, $options: 'i' } },
-        { candidateName: { $regex: s, $options: 'i' } },
-        { assigneeName: { $regex: s, $options: 'i' } },
+        { title: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { location: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { description: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { organizer: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { candidateName: { $regex: escapeRegex(String(s)), $options: 'i' } },
+        { assigneeName: { $regex: escapeRegex(String(s)), $options: 'i' } },
       ];
     }
 
     if (params.type && params.type.toLowerCase() !== 'all') {
-      query.type = { $regex: `^${params.type.trim()}$`, $options: 'i' };
+      query.type = { $regex: `^${escapeRegex(String(params.type.trim()))}$`, $options: 'i' };
     }
 
     if (params.status && params.status.toLowerCase() !== 'all') {
-      query.status = { $regex: `^${params.status.trim()}$`, $options: 'i' };
+      query.status = { $regex: `^${escapeRegex(String(params.status.trim()))}$`, $options: 'i' };
     }
 
     if (params.department && params.department.toLowerCase() !== 'all') {
-      query.department = { $regex: `^${params.department.trim()}$`, $options: 'i' };
+      query.department = { $regex: `^${escapeRegex(String(params.department.trim()))}$`, $options: 'i' };
     }
 
     if (params.priority && params.priority.toLowerCase() !== 'all') {
-      query.priority = { $regex: `^${params.priority.trim()}$`, $options: 'i' };
+      query.priority = { $regex: `^${escapeRegex(String(params.priority.trim()))}$`, $options: 'i' };
     }
 
     // Date range filtering
@@ -86,20 +88,20 @@ export class CalendarRepository {
     } else if (params.toDate) {
       query.date = { $lte: params.toDate };
     } else if (params.date) {
-      query.date = { $regex: params.date, $options: 'i' };
+      query.date = { $regex: escapeRegex(String(params.date)), $options: 'i' };
     }
 
     // Month filtering: handles "2026-09", "09", "Sept", "September"
     if (params.month) {
       const monthStr = params.month.trim();
-      query.date = { $regex: monthStr, $options: 'i' };
+      query.date = { $regex: escapeRegex(String(monthStr)), $options: 'i' };
     }
 
     // Year filtering: handles "2026"
     if (params.year) {
       const yearStr = String(params.year).trim();
       if (!query.date) {
-        query.date = { $regex: yearStr, $options: 'i' };
+        query.date = { $regex: escapeRegex(String(yearStr)), $options: 'i' };
       }
     }
 
@@ -127,6 +129,7 @@ export class CalendarRepository {
   }
 
   async seedDefaultEventsIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await CalendarEventModel.countDocuments();
     if (count === 0) {
       const defaults: Partial<ICalendarEventDocument>[] = [

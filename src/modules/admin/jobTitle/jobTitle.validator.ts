@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 export const mongoIdSchema = z.string().refine(
   (val) => mongoose.Types.ObjectId.isValid(val),
@@ -12,7 +13,7 @@ export const createJobTitleSchema = z.object({
   status: z.enum(['Active', 'Inactive']).optional().default('Active'),
 });
 
-export const updateJobTitleSchema = createJobTitleSchema.partial();
+export const updateJobTitleSchema = partialUpdate(createJobTitleSchema);
 
 export const queryJobTitleSchema = z.object({
   search: z.string().optional(),

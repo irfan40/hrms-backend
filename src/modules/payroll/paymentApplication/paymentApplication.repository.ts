@@ -1,6 +1,7 @@
 import { PaymentApplicationModel } from './paymentApplication.model';
 import { IPaymentApplicationDocument, PaymentApplicationQueryParams } from '../payroll.types';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class PaymentApplicationRepository {
   async create(data: Partial<IPaymentApplicationDocument>): Promise<IPaymentApplicationDocument> {
@@ -13,7 +14,7 @@ export class PaymentApplicationRepository {
   }
 
   async update(id: string, data: Partial<IPaymentApplicationDocument>): Promise<IPaymentApplicationDocument | null> {
-    return PaymentApplicationModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return PaymentApplicationModel.findByIdAndUpdate<IPaymentApplicationDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<IPaymentApplicationDocument | null> {
@@ -51,6 +52,7 @@ export class PaymentApplicationRepository {
   }
 
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await PaymentApplicationModel.countDocuments();
     if (count > 0) return;
     const today = new Date().toISOString().split('T')[0];

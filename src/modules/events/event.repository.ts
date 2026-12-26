@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../common/utils/regex';
 import {
   CompanyEventModel,
   SupportEventModel,
@@ -16,6 +17,7 @@ import {
   EventQueryParams,
   EventsSummaryStats,
 } from './events.types';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 const INITIAL_EVENTS_SEED: Partial<ICompanyEvent>[] = [
   {
@@ -195,6 +197,7 @@ const INITIAL_BUDGETS_SEED: Partial<IEventsBudgetItem>[] = [
 
 export class EventRepository {
   private async ensureSeedData(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const eventCount = await CompanyEventModel.countDocuments();
     if (eventCount === 0) {
       await CompanyEventModel.insertMany(INITIAL_EVENTS_SEED);
@@ -219,7 +222,7 @@ export class EventRepository {
     const query: Record<string, any> = {};
 
     if (params.search) {
-      const regex = new RegExp(params.search, 'i');
+      const regex = new RegExp(escapeRegex(String(params.search)), 'i');
       query.$or = [
         { title: regex },
         { eventType: regex },
@@ -261,7 +264,7 @@ export class EventRepository {
   }
 
   async updateEventById(id: string, data: Partial<ICompanyEvent>): Promise<ICompanyEventDocument | null> {
-    return CompanyEventModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return CompanyEventModel.findByIdAndUpdate<ICompanyEventDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async deleteEventById(id: string): Promise<boolean> {
@@ -341,7 +344,7 @@ export class EventRepository {
   }
 
   async updateSupportEventById(id: string, data: Partial<ISupportEvent>): Promise<ISupportEventDocument | null> {
-    return SupportEventModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return SupportEventModel.findByIdAndUpdate<ISupportEventDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async deleteSupportEventById(id: string): Promise<boolean> {
@@ -361,7 +364,7 @@ export class EventRepository {
   }
 
   async updateNewsletterById(id: string, data: Partial<IEventsNewsletter>): Promise<IEventsNewsletterDocument | null> {
-    return EventsNewsletterModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return EventsNewsletterModel.findByIdAndUpdate<IEventsNewsletterDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async deleteNewsletterById(id: string): Promise<boolean> {
@@ -390,7 +393,7 @@ export class EventRepository {
 
   async incrementReadsNewsletter(id: string): Promise<IEventsNewsletterDocument | null> {
     await this.ensureSeedData();
-    return EventsNewsletterModel.findByIdAndUpdate(
+    return EventsNewsletterModel.findByIdAndUpdate<IEventsNewsletterDocument>(
       id,
       { $inc: { reads: 1 } },
       { new: true }
@@ -409,7 +412,7 @@ export class EventRepository {
   }
 
   async updateBudgetById(id: string, data: Partial<IEventsBudgetItem>): Promise<IEventsBudgetItemDocument | null> {
-    return EventsBudgetModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return EventsBudgetModel.findByIdAndUpdate<IEventsBudgetItemDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async deleteBudgetById(id: string): Promise<boolean> {

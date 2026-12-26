@@ -12,7 +12,7 @@ const EventTaskSchema = new Schema(
     name: { type: String, required: true },
     due: { type: String, required: true },
     dueDate: { type: String },
-    assignee: { type: String, default: 'Sarah Jo' },
+    assignee: { type: String, default: '' },
     status: {
       type: String,
       enum: ['In Progress', 'Pending', 'Not Started', 'Completed'],
@@ -60,9 +60,9 @@ const CompanyEventSchema = new Schema<ICompanyEventDocument>(
     },
     onlineUrl: { type: String },
     department: { type: String, default: 'All Department', index: true },
-    organizer: { type: String, default: 'Sarah Jo' },
+    organizer: { type: String, default: '' },
     organizerId: { type: String },
-    attendees: { type: [String], default: ['Sarah Jo', 'Alex Morgan', 'David Vance'] },
+    attendees: { type: [String], default: [] },
     attendeeCount: { type: Number, default: 15 },
     status: {
       type: String,
@@ -92,7 +92,7 @@ const SupportEventSchema = new Schema<ISupportEventDocument>(
   {
     title: { type: String, required: true, trim: true },
     description: { type: String, required: true, trim: true },
-    author: { type: String, default: 'Sarah Jo' },
+    author: { type: String, default: '' },
     requesterEmail: { type: String, trim: true },
     department: { type: String, default: 'General', trim: true },
     category: { type: String, default: 'General', index: true },
@@ -193,7 +193,7 @@ const EventsBudgetSchema = new Schema<IEventsBudgetItemDocument>(
       default: 'Pending Review',
       index: true,
     },
-    owner: { type: String, default: 'Sarah Joseph' },
+    owner: { type: String, default: '' },
     expenses: [EventExpenseSchema],
   },
   {

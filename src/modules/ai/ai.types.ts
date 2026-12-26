@@ -114,7 +114,7 @@ export interface IAIConversationDocument extends IAIConversation, Document {}
 
 export interface IEmployeeSentimentMetrics {
   sentimentScore: number; // e.g. 8.6 out of 10
-  sentimentRating: 'Positive' | 'Neutral' | 'Critical';
+  sentimentRating: 'Positive' | 'Neutral' | 'Critical' | 'No data';
   engagementIndex: number;
   sampleResponsesCount: number;
   topDrivers: string[];

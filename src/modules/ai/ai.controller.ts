@@ -261,7 +261,7 @@ export class AIController {
   getConversation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const conversationId = req.query.conversationId ? String(req.query.conversationId) : 'default-chat';
-      const user = req.authUser || (req.user as any) || { id: 'user-1', name: 'Sarah Joseph', role: 'Admin' };
+      const user = req.authUser!;
       const data = await this.service.getConversation(conversationId, user.id, user.name, user.role);
       sendResponse({
         res,
@@ -277,11 +277,13 @@ export class AIController {
   sendChatMessage = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const parsed = sendChatMessageSchema.parse(req.body);
-      const user = req.authUser || (req.user as any) || { id: 'user-1', name: 'Sarah Joseph', role: 'Admin' };
+      const user = req.authUser!;
       const data = await this.service.sendChatMessage({
         ...parsed,
-        userId: parsed.userId || user.id,
-        userName: parsed.userName || user.name,
+        // Identity always comes from the session; a userId or userName in the body is ignored.
+        userId: user.id,
+        userName: user.name,
+        employeeId: user.employeeId || '',
       }, user.role);
       sendResponse({
         res,
@@ -297,7 +299,7 @@ export class AIController {
   clearConversation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const conversationId = req.body?.conversationId || (req.query?.conversationId ? String(req.query.conversationId) : 'default-chat');
-      const user = req.authUser || (req.user as any) || { id: 'user-1', name: 'Sarah Joseph', role: 'Admin' };
+      const user = req.authUser!;
       const data = await this.service.clearConversation(conversationId, user.id, user.role);
       sendResponse({
         res,

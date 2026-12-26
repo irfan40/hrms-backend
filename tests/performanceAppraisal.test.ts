@@ -38,9 +38,7 @@ beforeEach(async () => {
       lastName: 'Connor',
       name: 'Sarah Connor',
       email: 'sarah.connor@huremaso.com',
-      department: 'Engineering',
-      designation: 'Senior Full Stack Lead',
-      isTerminated: false,
+      department: 'Engineering',      isTerminated: false,
     },
     {
       employeeId: 'EMP-002',
@@ -48,9 +46,7 @@ beforeEach(async () => {
       lastName: 'Doe',
       name: 'John Doe',
       email: 'john.doe@huremaso.com',
-      department: 'Product',
-      designation: 'Product Manager',
-      isTerminated: false,
+      department: 'Product',      isTerminated: false,
     },
     {
       employeeId: 'EMP-003',
@@ -58,9 +54,7 @@ beforeEach(async () => {
       lastName: 'Ripley',
       name: 'Ellen Ripley',
       email: 'ellen.ripley@huremaso.com',
-      department: 'Operations',
-      designation: 'Chief Warrant Officer',
-      isTerminated: false,
+      department: 'Operations',      isTerminated: false,
     },
   ]);
 
@@ -327,6 +321,10 @@ describe('HUREMASO HRMS — Performance Appraisal Module Comprehensive Test Suit
     });
 
     it('POST /api/v1/performance-appraisals/:id/generate-ai-report — should synthesize scores and skill gaps', async () => {
+      await request(app)
+        .put(`/api/v1/performance-appraisals/${appraisalRecordId}/review`)
+        .send({ managerReview: { status: 'In Progress', score: 4.2, reviewerName: 'Ellen Ripley' } });
+
       const res = await request(app)
         .post(`/api/v1/performance-appraisals/${appraisalRecordId}/generate-ai-report`);
 
@@ -382,7 +380,7 @@ describe('HUREMASO HRMS — Performance Appraisal Module Comprehensive Test Suit
       expect(res.body.data.attendanceTime).toBeDefined();
       expect(res.body.data.attendanceTime.punctualityScore).toBe(100); // 2 present days / 2 total = 100%
       expect(res.body.data.attendanceTime.tasksCompleted).toBe(2);
-      expect(res.body.data.attendanceTime.velocityMultiplier).toContain('1.15x');
+      expect(res.body.data.attendanceTime.velocityMultiplier).toContain('2 of');
     });
 
     it('PUT /api/v1/performance-appraisals/:id/attendance-time — should update attendance time fields', async () => {

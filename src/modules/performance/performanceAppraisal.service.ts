@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../common/utils/regex';
 import {
   performanceAppraisalRepository,
   PerformanceAppraisalRepository,
@@ -21,6 +22,7 @@ import { AppError } from '../../common/errors/AppError';
 import { EmployeeModel } from '../employee/employee.model';
 import { AttendanceModel } from '../time/attendance/attendance.model';
 import { TaskModel } from '../tasks/tasks.model';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class PerformanceAppraisalService {
   constructor(private repo: PerformanceAppraisalRepository = performanceAppraisalRepository) {}
@@ -61,7 +63,7 @@ export class PerformanceAppraisalService {
         throw AppError.notFound(`Employee not found with id ${employeeId}`);
       }
     } else {
-      employeeId = `EMP-${Math.floor(100 + Math.random() * 900)}`;
+      throw AppError.badRequest('employeeId is required to create an appraisal');
     }
 
     const cycle = data.cycle || 'Q3 2026';
@@ -88,155 +90,68 @@ export class PerformanceAppraisalService {
       cycleId: data.cycleId,
       status: data.status || 'Manager Review Pending',
       reportsAi: {
-        overallAiScore: 4.7,
-        peerSentimentRating: 94,
-        competenciesMetCount: 10,
-        totalCompetenciesCount: 12,
-        performanceTier: 'Top 10% Performance Tier',
-        competencies: [
-          { skill: 'Core Technical Delivery & Execution', score: '95%', status: 'Exceeds Expectation', benchmarkScore: '92%' },
-          { skill: 'Cross-functional Collaboration', score: '93%', status: 'Exceeds Expectation', benchmarkScore: '90%' },
-          { skill: 'Strategic Project Delivery & Planning', score: '91%', status: 'Meets Expectation', benchmarkScore: '90%' },
-          { skill: 'Mentorship & Knowledge Transfer', score: '94%', status: 'Exceeds Expectation', benchmarkScore: '91%' },
-        ],
-        summary: `${employeeName} displays strong professional competence, meeting core milestones and collaborating actively across teams.`,
-        strengths: ['High execution reliability', 'Cross-functional communication', 'Solution-oriented delivery'],
-        weaknesses: ['Expanding automated test coverage'],
-        skillGaps: ['Advanced cloud architecture certifications'],
-        recommendations: ['Target for senior technical leadership coaching', 'Spearhead upcoming architectural modernization'],
-        leadershipOpportunities: ['Mentoring junior engineers', 'Leading quarterly sprint reviews'],
-        dataSources: ['Self-Appraisal', 'Manager-Evaluation', '360-Feedback', 'Attendance-Records', 'Smart-Work'],
-        lastGeneratedDate: new Date().toISOString().split('T')[0],
+        overallAiScore: 0,
+        peerSentimentRating: 0,
+        competenciesMetCount: 0,
+        totalCompetenciesCount: 0,
+        performanceTier: '',
+        competencies: [],
+        summary: '',
+        strengths: [],
+        weaknesses: [],
+        skillGaps: [],
+        recommendations: [],
+        leadershipOpportunities: [],
+        dataSources: [],
       },
       attendanceTime: {
-        punctualityScore: 98.0,
-        streakStatus: 'Consistent on-time attendance',
-        overtimeHoursPerMonth: 8.0,
-        overtimeContribution: 'Sprint milestone support',
-        velocityMultiplier: '1.10x Velocity',
-        velocityNotes: 'On schedule delivery',
-        attendanceImpactScore: 95,
-        totalWorkingDays: 66,
-        presentDays: 65,
-        absentDays: 1,
+        punctualityScore: 0,
+        streakStatus: '',
+        overtimeHoursPerMonth: 0,
+        overtimeContribution: '',
+        velocityMultiplier: '',
+        velocityNotes: '',
+        attendanceImpactScore: 0,
+        totalWorkingDays: 0,
+        presentDays: 0,
+        absentDays: 0,
         lateArrivals: 0,
-        tasksCompleted: 15,
-        onTimeTaskPercentage: 93.3,
-        logs: [
-          { month: 'August 2026', shiftAdherence: '100%', punctualityPct: 98.0, notes: 'Standard shift completion', presentDays: 22, absentDays: 0, lateDays: 0 },
-          { month: 'July 2026', shiftAdherence: '98.5%', punctualityPct: 98.5, notes: 'Approved late login compensated with OT', presentDays: 22, absentDays: 0, lateDays: 1 },
-          { month: 'June 2026', shiftAdherence: '100%', punctualityPct: 100, notes: 'On-time delivery on critical releases', presentDays: 21, absentDays: 1, lateDays: 0 },
-        ],
+        tasksCompleted: 0,
+        onTimeTaskPercentage: 0,
+        logs: [],
       },
       smartWork: {
-        automatedWorkflowsCount: 4,
-        hoursSavedPerMonth: 60,
-        focusHoursRatio: 65,
-        deepWorkBalanceNote: 'Good balance of deep focus work',
-        initiatives: [
-          { id: 'SW-INIT-1', title: 'Automated CI/CD Test Pipeline Reducer', category: 'Automation', hoursSaved: 40, status: 'Active' },
-          { id: 'SW-INIT-2', title: 'Process Streamlining Script', category: 'Efficiency', hoursSaved: 20, status: 'Completed' },
-        ],
+        automatedWorkflowsCount: 0,
+        hoursSavedPerMonth: 0,
+        focusHoursRatio: 0,
+        deepWorkBalanceNote: '',
+        initiatives: [],
       },
       psychometric: {
-        assessmentId: `PSY-${Date.now().toString().slice(-4)}`,
-        assessmentDate: new Date().toISOString().split('T')[0],
-        discProfileArchetype: 'Conscientious-Achiever (CA)',
-        archetypeDescription: 'Structured, analytical problem solver with high attention to quality',
-        dScore: 78,
-        iScore: 82,
-        sScore: 75,
-        cScore: 86,
-        resultProfile: 'Achiever / Analytical',
-        cognitivePercentile: 92,
-        cognitiveNotes: 'High analytical capabilities & systematic reasoning',
-        eqScore: 134,
-        eqMax: 150,
-        eqNotes: 'Strong team synergy, active listening, and emotional resilience',
-        consentGiven: true,
-        behavioralTraits: [
-          { trait: 'Strategic Problem Solving', score: 94, level: 'Exceptional', benchmark: '90%', interpretation: 'Superior capacity to decompose complex issues' },
-          { trait: 'Emotional Resilience & EQ', score: 91, level: 'High', benchmark: '88%', interpretation: 'Handles high-pressure milestones calmly' },
-          { trait: 'Team Synergy & Influence', score: 92, level: 'High', benchmark: '88%', interpretation: 'Constructive cross-team relationship builder' },
-          { trait: 'Adaptability in Ambiguity', score: 88, level: 'High', benchmark: '85%', interpretation: 'Navigates evolving project scopes effectively' },
-        ],
-      },
+        consentGiven: false,
+        behavioralTraits: [],
+      } as any,
       eSops: {
-        sops: [
-          { sopId: 'SOP-1.0', title: 'SOP 1.0: Annual Appraisal Cycle Execution & Timeline', version: '2.1', status: 'Mandatory Read', updatedDate: 'August 2026', acknowledged: true, acknowledgedAt: new Date().toISOString() },
-          { sopId: 'SOP-2.0', title: 'SOP 2.0: 360-Degree Peer Feedback Guidelines & Ethics', version: '1.4', status: 'Active', updatedDate: 'July 2026', acknowledged: true, acknowledgedAt: new Date().toISOString() },
-          { sopId: 'SOP-3.0', title: 'SOP 3.0: Manager Rating Calibration & Bell-Curve Adjustments', version: '2.0', status: 'Active', updatedDate: 'June 2026', acknowledged: true, acknowledgedAt: new Date().toISOString() },
-          { sopId: 'SOP-4.0', title: 'SOP 4.0: Appraisal Appeal & Grievance Escalation Process', version: '1.2', status: 'Active', updatedDate: 'May 2026', acknowledged: true, acknowledgedAt: new Date().toISOString() },
-        ],
-        compliancePercentage: 100,
-      },
+        sops: [],
+        compliancePercentage: 0,
+      } as any,
       review: {
         cycle,
-        selfAppraisal: {
-          status: 'Submitted',
-          score: 4.7,
-          comments: 'Met all quarterly key objectives and supported team deliverables.',
-          strengths: 'Reliability, high architectural quality, and proactive mentoring.',
-          improvementAreas: 'Expanding automated test coverage.',
-          keyDeliverables: 'Core platform optimization, delivery speed improvements',
-          challengesFaced: 'Balancing roadmap sprints with production support',
-          submittedAt: new Date().toISOString().split('T')[0],
-        },
-        managerReview: {
-          status: 'In Progress',
-          score: 4.8,
-          reviewerName: user?.name || 'Marcus Vance',
-          comments: 'Strong contributor with reliable delivery and sound technical judgment.',
-          promotionRecommended: true,
-          developmentPlan: 'Recommended for Senior Leadership track',
-        },
-        hrCalibration: {
-          status: 'Scheduled',
-          scheduledDate: 'Oct 01, 2026',
-          finalRating: 4.75,
-          statusNotes: 'Eligible for annual merit recognition.',
-        },
-      },
+        selfAppraisal: { status: 'Not Started' },
+        managerReview: { status: 'Pending', reviewerName: '' },
+        hrCalibration: { status: 'Scheduled' },
+      } as any,
       feedback360: [],
       references: {
         endorsements: [],
       },
       strategy: {
-        hipoTrack: {
-          nominated: false,
-          trackName: 'Leadership Acceleration Track',
-          description: 'Candidate for upcoming executive engineering pool.',
-          roadmapStatus: 'Evaluation',
-          status: 'Pending Review',
-          milestones: [
-            { id: 'MS-1', title: 'Cross-functional Architecture Review', description: 'Lead cross-department architectural evaluation', targetDate: '2026-10-30', assignedMentor: 'Executive Mentor', progress: 50, status: 'In Progress' },
-          ],
-        },
-        retentionGrant: {
-          eligible: true,
-          grantName: 'Performance Retention Grant',
-          description: 'Standard strategic retention pool grant.',
-          grantAmount: 20000,
-          grantUnits: 1200,
-          approvalStatus: 'Approved',
-          grantDate: '2026-02-01',
-          vestingSchedule: '4-Year Vesting with 1-Year Cliff',
-          vestingStatus: 'Active',
-          agreementExpiry: '2027-12-31',
-        },
-      },
+        hipoTrack: { nominated: false, status: 'Not Nominated', milestones: [] },
+        retentionGrant: { eligible: false, approvalStatus: 'Not Requested' },
+      } as any,
       analyticsAi: {
-        predictedTrajectoryGrowth: '+15% Growth',
-        trajectoryGrowthTier: 'High Growth Potential',
-        attritionRiskPct: 2.8,
-        attritionRiskLevel: 'Low (2.8%)',
-        retentionLikelihood: 'High Retention Likelihood',
-        leadershipReadinessScore: 88,
-        promotionReadiness: 'Targeted for next promotion cycle',
-        aiSummary: 'Strong performer with consistent output and positive peer sentiment.',
-        confidenceLevel: 'High (92% confidence based on multi-source evaluations)',
-        influencingFactors: ['Consistent milestone velocity', 'Positive team peer sentiment', 'Strong attendance record'],
-      },
+        influencingFactors: [],
+      } as any,
       approvalHistory: [
         {
           step: 'Cycle Initiation',
@@ -267,18 +182,18 @@ export class PerformanceAppraisalService {
     const record = await this.getById(id);
 
     // 1. Gather component scores
-    const selfScore = record.review?.selfAppraisal?.score || 4.5;
-    const managerScore = record.review?.managerReview?.score || 4.5;
+    const selfScore = record.review?.selfAppraisal?.score || 0;
+    const managerScore = record.review?.managerReview?.score || 0;
 
     // 360 Peer Sentiment
     const feedbackList = record.feedback360 || [];
-    let peerSentiment = record.reportsAi?.peerSentimentRating || 95;
+    let peerSentiment = record.reportsAi?.peerSentimentRating || 0;
     if (feedbackList.length > 0) {
       const avg360 = feedbackList.reduce((acc, f) => acc + f.score, 0) / feedbackList.length;
       peerSentiment = Math.min(100, Math.round((avg360 / 5.0) * 100));
     }
 
-    const punctuality = record.attendanceTime?.punctualityScore || 98;
+    const punctuality = record.attendanceTime?.punctualityScore || 0;
     const punctualityScoreScaled = (punctuality / 100) * 5.0;
 
     // Weighted composite calculation:
@@ -301,55 +216,35 @@ export class PerformanceAppraisalService {
       performanceTier = 'Top 10% Performance Tier (High Performer)';
     }
 
-    // Role-specific competencies benchmark comparison
-    const baseCompetencies: ICompetencyItem[] = [
-      {
-        skill: 'Technical Architecture & Code Efficiency',
-        score: `${Math.min(99, Math.round(overallAiScore * 20))}%`,
-        status: overallAiScore >= 4.6 ? 'Exceeds Expectation' : 'Meets Expectation',
-        benchmarkScore: '92%',
-      },
-      {
-        skill: 'Cross-functional Collaboration & Leadership',
-        score: `${Math.min(98, peerSentiment)}%`,
-        status: peerSentiment >= 94 ? 'Exceeds Expectation' : 'Meets Expectation',
-        benchmarkScore: '90%',
-      },
-      {
-        skill: 'Strategic Project Delivery & Planning',
-        score: `${Math.min(99, Math.round((selfScore * 0.5 + managerScore * 0.5) * 20))}%`,
-        status: managerScore >= 4.7 ? 'Exceeds Expectation' : 'Meets Expectation',
-        benchmarkScore: '91%',
-      },
-      {
-        skill: 'Mentorship & Knowledge Transfer',
-        score: `${Math.min(97, Math.round(overallAiScore * 19.5))}%`,
-        status: 'Exceeds Expectation',
-        benchmarkScore: '89%',
-      },
-    ];
+    // Competencies derived only from the scores recorded on this appraisal
+    const rated = (score: number) => (score >= 4.6 ? 'Exceeds Expectation' : score >= 3 ? 'Meets Expectation' : 'Below Expectation');
+    const baseCompetencies: ICompetencyItem[] = [];
+    if (managerScore > 0) baseCompetencies.push({ skill: 'Manager review', score: `${Math.round(managerScore * 20)}%`, status: rated(managerScore), benchmarkScore: '' } as ICompetencyItem);
+    if (selfScore > 0) baseCompetencies.push({ skill: 'Self appraisal', score: `${Math.round(selfScore * 20)}%`, status: rated(selfScore), benchmarkScore: '' } as ICompetencyItem);
+    if (feedbackList.length > 0) baseCompetencies.push({ skill: '360 peer feedback', score: `${peerSentiment}%`, status: rated(peerSentiment / 20), benchmarkScore: '' } as ICompetencyItem);
+    if (punctuality > 0) baseCompetencies.push({ skill: 'Attendance punctuality', score: `${punctuality}%`, status: rated(punctualityScoreScaled), benchmarkScore: '' } as ICompetencyItem);
 
     const competenciesMetCount = baseCompetencies.filter((c) => c.status === 'Exceeds Expectation' || c.status === 'Meets Expectation').length;
 
-    const summary = `${record.employeeName} has demonstrated exceptional performance during the ${record.cycle} appraisal cycle with an overall AI calculated rating of ${overallAiScore}/5.0. Output velocity, peer feedback, and shift punctuality (${punctuality}%) demonstrate high organizational value.`;
+    const summary = baseCompetencies.length > 0
+      ? `${record.employeeName}: composite rating ${overallAiScore}/5.0 for ${record.cycle}, from ${baseCompetencies.map((c) => c.skill.toLowerCase()).join(', ')}.`
+      : `No review scores, peer feedback or attendance have been recorded for ${record.employeeName} in ${record.cycle} yet.`;
 
-    const strengths = [
-      'Strong cross-functional delivery speed',
-      `Positive peer collaboration (${peerSentiment}% approval)`,
-      'Exemplary code architecture and technical judgment',
-      'Consistent attendance with zero unexcused anomalies',
+    const strengths = baseCompetencies.filter((c) => c.status === 'Exceeds Expectation').map((c) => `${c.skill} (${c.score})`);
+    const skillGaps = baseCompetencies.filter((c) => c.status === 'Below Expectation').map((c) => `${c.skill} (${c.score})`);
+    const recommendations: string[] = [
+      ...skillGaps.map((g) => `Set a development goal for ${g}`),
+      ...(overallAiScore >= 4.6 ? ['Consider for the next promotion review'] : []),
+      ...(managerScore === 0 ? ['Complete the manager review'] : []),
+      ...(selfScore === 0 ? ['Complete the self appraisal'] : []),
+      ...(feedbackList.length === 0 ? ['Collect 360 peer feedback'] : []),
     ];
-
-    const skillGaps = [
-      'Opportunities for broader enterprise-wide roadmap ownership',
-      'Deepening expertise in multi-region cloud resilience architectures',
-    ];
-
-    const recommendations = [
-      'Endorse for upcoming senior executive promotion track',
-      'Assign key strategic leadership rotation in next quarter',
-      'Maintain strategic talent retention grant enrollment',
-    ];
+    const dataSources = [
+      selfScore > 0 && 'Self-Appraisal',
+      managerScore > 0 && 'Manager-Review',
+      feedbackList.length > 0 && '360-Peer-Feedback',
+      punctuality > 0 && 'Attendance-Records',
+    ].filter(Boolean) as string[];
 
     const updatedReportsAi = {
       overallAiScore,
@@ -360,11 +255,11 @@ export class PerformanceAppraisalService {
       competencies: baseCompetencies,
       summary,
       strengths,
-      weaknesses: ['Balancing deep focus time with ad-hoc mentoring'],
+      weaknesses: skillGaps,
       skillGaps,
       recommendations,
-      leadershipOpportunities: ['Mentoring rising leads', 'Executive Architecture Review Board member'],
-      dataSources: ['Self-Appraisal', 'Manager-Review', '360-Peer-Feedback', 'Attendance-Records', 'Smart-Work-Initiatives'],
+      leadershipOpportunities: [],
+      dataSources,
       lastGeneratedDate: new Date().toISOString().split('T')[0],
     };
 
@@ -377,22 +272,23 @@ export class PerformanceAppraisalService {
   async syncAttendanceAndTasks(id: string): Promise<IPerformanceAppraisalDocument> {
     const record = await this.getById(id);
 
-    let punctualityScore = record.attendanceTime?.punctualityScore || 98.5;
-    let totalWorkingDays = 66;
-    let presentDays = 65;
-    let absentDays = 1;
+    let punctualityScore = record.attendanceTime?.punctualityScore || 0;
+    let totalWorkingDays = 0;
+    let presentDays = 0;
+    let absentDays = 0;
     let lateArrivals = 0;
-    let tasksCompleted = 16;
-    let onTimeTaskPercentage = 94.0;
+    let tasksCompleted = 0;
+    let onTimeTaskPercentage = 0;
 
     // Check if real Attendance records exist for this employee
+    let totalTasks = 0;
     if (record.employeeId) {
       const emp = await EmployeeModel.findOne({ employeeId: record.employeeId }).exec();
       const empObjectId = emp?._id;
 
       const queryConditions: any[] = [
-        { employeeName: new RegExp(`^${record.employeeName}$`, 'i') },
-        { remarks: new RegExp(record.employeeName, 'i') },
+        { employeeName: new RegExp(`^${escapeRegex(String(record.employeeName))}$`, 'i') },
+        { remarks: new RegExp(escapeRegex(String(record.employeeName)), 'i') },
       ];
       if (empObjectId) {
         queryConditions.push({ employeeId: empObjectId });
@@ -418,6 +314,7 @@ export class PerformanceAppraisalService {
       }).exec();
 
       if (tasks.length > 0) {
+        totalTasks = tasks.length;
         tasksCompleted = tasks.filter((t) => t.column === 'completed').length;
         onTimeTaskPercentage = Number(((tasksCompleted / tasks.length) * 100).toFixed(1));
       }
@@ -433,9 +330,9 @@ export class PerformanceAppraisalService {
       lateArrivals,
       tasksCompleted,
       onTimeTaskPercentage,
-      streakStatus: absentDays === 0 ? 'Zero absence streak' : 'Consistently on schedule',
-      velocityMultiplier: onTimeTaskPercentage >= 90 ? '1.15x Velocity' : '1.05x Velocity',
-      velocityNotes: 'Delivers tasks on or ahead of sprint timeline',
+      streakStatus: totalWorkingDays === 0 ? '' : `${absentDays} absent of ${totalWorkingDays} recorded days`,
+      velocityMultiplier: totalTasks === 0 ? '' : `${tasksCompleted} of ${totalTasks} tasks completed`,
+      velocityNotes: '',
     };
 
     return this.update(id, { attendanceTime: updatedAttendance });
@@ -538,7 +435,7 @@ export class PerformanceAppraisalService {
         actorName: record.employeeName,
         actorRole: 'Employee',
         action: 'Submitted Self-Appraisal',
-        comment: `Self rating: ${reviewData.selfAppraisal.score || 4.5}/5.0`,
+        comment: `Self rating: ${reviewData.selfAppraisal.score ?? 'not given'}/5.0`,
         timestamp: new Date(),
       });
     }
@@ -550,7 +447,7 @@ export class PerformanceAppraisalService {
         actorName: reviewData.managerReview.reviewerName || user?.name || 'Manager',
         actorRole: 'Manager',
         action: 'Signed Off Review',
-        comment: `Manager rating: ${reviewData.managerReview.score || 4.8}/5.0`,
+        comment: `Manager rating: ${reviewData.managerReview.score ?? 'not given'}/5.0`,
         timestamp: new Date(),
       });
     }
@@ -562,7 +459,7 @@ export class PerformanceAppraisalService {
         actorName: user?.name || 'HR Operations',
         actorRole: 'HR Lead',
         action: 'Final Calibration Approved',
-        comment: `Final calibrated rating: ${reviewData.hrCalibration.finalRating || 4.85}/5.0`,
+        comment: `Final calibrated rating: ${reviewData.hrCalibration.finalRating ?? 'not given'}/5.0`,
         timestamp: new Date(),
       });
     }
@@ -582,7 +479,7 @@ export class PerformanceAppraisalService {
       reviewerRole: feedback.reviewerRole || 'Peer',
       relationship: feedback.relationship || 'Peer',
       isAnonymous: feedback.isAnonymous,
-      score: Number(feedback.score) || 4.8,
+      score: Number(feedback.score) || 0,
       comments: feedback.comments,
       date: new Date().toISOString().split('T')[0],
     };
@@ -668,7 +565,7 @@ export class PerformanceAppraisalService {
   // --- Appraisal Cycles Operations ---
   async getAllCycles(): Promise<IAppraisalCycleDocument[]> {
     let cycles = await this.repo.findAllCycles();
-    if (cycles.length === 0) {
+    if (cycles.length === 0 && demoSeedEnabled()) {
       // Seed default active cycle
       const defaultCycle = await this.repo.createCycle({
         cycleId: 'CYCLE-2026-Q3',

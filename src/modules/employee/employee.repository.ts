@@ -24,14 +24,18 @@ export class EmployeeRepository {
     return await EmployeeModel.findOne({ email: email.toLowerCase().trim() });
   }
 
+  // Plain objects for the list view: hydrating full Employee documents dominated the response time.
+  // Mirrors the schema's toJSON transform, which adds `id`.
   async find(
     filter: Record<string, any>,
     options: { skip: number; limit: number; sort: Record<string, 1 | -1> }
-  ): Promise<IEmployee[]> {
-    return await EmployeeModel.find(filter)
+  ) {
+    const rows = await EmployeeModel.find(filter)
       .sort(options.sort)
       .skip(options.skip)
-      .limit(options.limit);
+      .limit(options.limit)
+      .lean();
+    return rows.map((row) => ({ ...row, id: row.employeeId || row._id.toString() }));
   }
 
   async count(filter: Record<string, any>): Promise<number> {
@@ -43,7 +47,7 @@ export class EmployeeRepository {
       ? { _id: id }
       : { employeeId: id };
 
-    return await EmployeeModel.findOneAndUpdate(query, { $set: data }, { new: true, runValidators: true });
+    return await EmployeeModel.findOneAndUpdate<IEmployee>(query, { $set: data }, { new: true, runValidators: true });
   }
 
   async delete(id: string): Promise<IEmployee | null> {

@@ -2,6 +2,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { bearer } from './setup/authedSupertest';
 import { BuzzPostModel } from '../src/modules/dashboard/buzz/buzzPost.model';
 import { EmployeeModel } from '../src/modules/employee/employee.model';
 import { AttendanceModel } from '../src/modules/time/attendance/attendance.model';
@@ -51,7 +52,6 @@ describe('HUREMASO HRMS - Dashboard Module Integration Tests', () => {
           lastName: 'Joseph',
           name: 'Sarah Joseph',
           email: 'sarah.joseph@huremaso.com',
-          workEmail: 'sarah.joseph@huremaso.com',
           department: 'Engineering',
           subUnit: 'Texas R&D',
           jobTitle: 'VP of Technology',
@@ -64,7 +64,6 @@ describe('HUREMASO HRMS - Dashboard Module Integration Tests', () => {
           lastName: 'Chen',
           name: 'Michael Chen',
           email: 'michael.chen@huremaso.com',
-          workEmail: 'michael.chen@huremaso.com',
           department: 'Engineering',
           subUnit: 'Texas R&D',
           jobTitle: 'Senior Designer',
@@ -77,7 +76,6 @@ describe('HUREMASO HRMS - Dashboard Module Integration Tests', () => {
           lastName: 'Davis',
           name: 'Emily Davis',
           email: 'emily.davis@huremaso.com',
-          workEmail: 'emily.davis@huremaso.com',
           department: 'Human Resources',
           subUnit: 'HR Operations',
           jobTitle: 'HR Director',
@@ -238,7 +236,8 @@ describe('HUREMASO HRMS - Dashboard Module Integration Tests', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data).toHaveProperty('id');
       expect(res.body.data.title).toBe('Welcome New Team Members!');
-      expect(res.body.data.author).toBe('Sarah Joseph');
+      // The author is the signed-in user, not whatever the client sends.
+      expect(res.body.data.author).toBe('Test Admin');
 
       createdBuzzId = res.body.data.id;
     });
@@ -339,6 +338,24 @@ describe('HUREMASO HRMS - Dashboard Module Integration Tests', () => {
       expect(res.body.data).toHaveProperty('todayAbsence');
       expect(res.body.data).toHaveProperty('onLeaveToday');
       expect(res.body.data).toHaveProperty('pendingActionsTotal');
+    });
+  });
+
+  describe('9. Role-based visibility', () => {
+    it('hides payroll totals from managers', async () => {
+      const manager = bearer({ role: 'Manager' });
+      const overview = await request(app).get('/api/v1/dashboard/overview').set('Authorization', manager);
+      expect(overview.status).toBe(200);
+      expect(overview.body.data.payroll).toBeNull();
+      const summary = await request(app).get('/api/v1/dashboard/summary').set('Authorization', manager);
+      expect(summary.body.data.monthlyPayrollTotal).toBeNull();
+      expect((await request(app).get('/api/v1/dashboard/payroll').set('Authorization', manager)).status).toBe(403);
+    });
+
+    it('keeps org-wide figures from self-service users but still serves their feed', async () => {
+      const ess = bearer({ role: 'ESS' });
+      expect((await request(app).get('/api/v1/dashboard/overview').set('Authorization', ess)).status).toBe(403);
+      expect((await request(app).get('/api/v1/dashboard/buzz').set('Authorization', ess)).status).toBe(200);
     });
   });
 });

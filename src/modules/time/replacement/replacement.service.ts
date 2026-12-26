@@ -12,51 +12,34 @@ export class ReplacementService {
   constructor(private repo: ReplacementRepository = replacementRepository) {}
 
   async createReplacement(dto: CreateReplacementDTO): Promise<IReplacement> {
-    let originalEmployeeId = dto.originalEmployeeId;
-    let originalEmployeeName = dto.originalEmployeeName || 'Original Employee';
-    let department = dto.department || 'Field Operations';
-
-    if (!originalEmployeeId) {
-      const firstEmp = await EmployeeModel.findOne({ isTerminated: false });
-      if (firstEmp) {
-        originalEmployeeId = firstEmp._id.toString();
-        originalEmployeeName = firstEmp.name || `${firstEmp.firstName || ''} ${firstEmp.lastName || ''}`.trim();
-        department = firstEmp.department || 'Field Operations';
-      } else {
-        throw new AppError('No employee found to assign as original employee', 404);
-      }
-    } else {
-      const emp = await EmployeeModel.findById(originalEmployeeId);
-      if (emp) {
-        originalEmployeeName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-        department = emp.department || department;
-      }
+    if (!dto.originalEmployeeId || !dto.substituteEmployeeId) {
+      throw new AppError('originalEmployeeId and substituteEmployeeId are required', 400);
     }
-
-    let substituteEmployeeId = dto.substituteEmployeeId;
-    if (!substituteEmployeeId) {
-      const subEmp = await EmployeeModel.findOne({
-        _id: { $ne: originalEmployeeId },
-        isTerminated: false,
-      });
-      if (subEmp) {
-        substituteEmployeeId = subEmp._id.toString();
-      }
+    if (String(dto.originalEmployeeId) === String(dto.substituteEmployeeId)) {
+      throw new AppError('The substitute must be a different employee', 400);
     }
+    const [orig, sub] = await Promise.all([
+      EmployeeModel.findById(dto.originalEmployeeId),
+      EmployeeModel.findById(dto.substituteEmployeeId),
+    ]);
+    if (!orig || !sub) throw new AppError('Employee not found', 404);
+    const nameOf = (e: any) => e.name || `${e.firstName || ''} ${e.lastName || ''}`.trim();
+    const shiftDate = dto.shiftDate || (dto as any).workDate || (dto as any).claimDate;
+    if (!shiftDate) throw new AppError('shiftDate is required', 400);
 
     const created = await this.repo.create({
-      originalEmployeeId,
-      originalEmployeeName,
-      substituteEmployeeId,
-      substituteEmployeeName: dto.substituteEmployeeName || (dto as any).employeeName || 'Substitute Employee',
-      department,
-      shiftDate: dto.shiftDate || (dto as any).workDate || (dto as any).claimDate || new Date().toISOString().split('T')[0],
+      originalEmployeeId: dto.originalEmployeeId,
+      originalEmployeeName: nameOf(orig),
+      substituteEmployeeId: dto.substituteEmployeeId,
+      substituteEmployeeName: nameOf(sub),
+      department: orig.department || dto.department || '',
+      shiftDate,
       shiftTime: dto.shiftTime,
-      shift: dto.shift || 'Morning Shift (08:00 - 16:00)',
+      shift: dto.shift,
       reason: dto.reason,
-      status: dto.status || 'Approved',
-      daysEarned: (dto as any).daysEarned || 1,
-      hoursWorked: (dto as any).hoursWorked || 8,
+      status: dto.status || 'Pending',
+      daysEarned: (dto as any).daysEarned,
+      hoursWorked: (dto as any).hoursWorked,
       expiryDate: (dto as any).expiryDate,
     } as any);
 

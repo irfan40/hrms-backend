@@ -1,3 +1,4 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { AttendanceModel, AttendanceConfigModel } from './attendance.model';
 import {
   IAttendanceDocument,
@@ -40,7 +41,7 @@ export class AttendanceRepository {
     }
 
     if (params.employeeName) {
-      query.employeeName = { $regex: params.employeeName, $options: 'i' };
+      query.employeeName = { $regex: escapeRegex(String(params.employeeName)), $options: 'i' };
     }
 
     const page = Math.max(1, Number(params.page) || 1);

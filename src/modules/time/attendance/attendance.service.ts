@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { AttendanceRepository, attendanceRepository } from './attendance.repository';
 import {
   PunchInDTO,
@@ -36,23 +37,16 @@ export class AttendanceService {
   }
 
   async punchIn(dto: PunchInDTO): Promise<IAttendance> {
-    let employeeId = dto.employeeId;
-    let employeeName = 'Employee';
-
-    if (!employeeId) {
-      const firstEmp = await EmployeeModel.findOne({ isTerminated: false });
-      if (firstEmp) {
-        employeeId = firstEmp._id.toString();
-        employeeName = firstEmp.name || `${firstEmp.firstName || ''} ${firstEmp.lastName || ''}`.trim();
-      } else {
-        throw new AppError('No employee found to record attendance', 404);
-      }
-    } else {
-      const emp = await EmployeeModel.findById(employeeId);
-      if (emp) {
-        employeeName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-      }
+    // Attendance is always recorded against an explicit, existing employee.
+    const employeeId = dto.employeeId;
+    if (!employeeId || !mongoose.isValidObjectId(employeeId)) {
+      throw new AppError('An employee is required to record attendance', 400);
     }
+    const emp = await EmployeeModel.findById(employeeId);
+    if (!emp || emp.isTerminated) {
+      throw new AppError('Employee not found', 404);
+    }
+    const employeeName = emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Employee';
 
     const todayDate = dto.date || new Date().toISOString().split('T')[0];
     const punchInTime = this.parseDateTime(todayDate, dto.time);
@@ -96,14 +90,9 @@ export class AttendanceService {
   }
 
   async punchOut(dto: PunchOutDTO): Promise<IAttendance> {
-    let employeeId = dto.employeeId;
-    if (!employeeId) {
-      const firstEmp = await EmployeeModel.findOne({ isTerminated: false });
-      if (firstEmp) {
-        employeeId = firstEmp._id.toString();
-      } else {
-        throw new AppError('No employee found', 404);
-      }
+    const employeeId = dto.employeeId;
+    if (!employeeId || !mongoose.isValidObjectId(employeeId)) {
+      throw new AppError('An employee is required to record attendance', 400);
     }
 
     const todayDate = dto.date || new Date().toISOString().split('T')[0];
@@ -181,13 +170,6 @@ export class AttendanceService {
   }
 
   async getPunchStatus(employeeId?: string): Promise<{ punchedIn: boolean; time?: string; record?: IAttendance }> {
-    if (!employeeId) {
-      const firstEmp = await EmployeeModel.findOne({ isTerminated: false });
-      if (firstEmp) {
-        employeeId = firstEmp._id.toString();
-      }
-    }
-
     const todayDate = new Date().toISOString().split('T')[0];
     if (!employeeId) {
       return { punchedIn: false };

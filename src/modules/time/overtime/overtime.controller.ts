@@ -16,8 +16,8 @@ export class OvertimeController {
       const { hours, multiplier, baseRate } = req.body;
       const data = await overtimeService.calculate(
         Number(hours) || 0,
-        Number(multiplier) || 1.5,
-        Number(baseRate) || 20
+        Number(String(multiplier ?? '').replace(/x$/i, '')) || 1.5,
+        Number(baseRate) || 0
       );
       res.status(200).json({ success: true, data });
     } catch (err) {

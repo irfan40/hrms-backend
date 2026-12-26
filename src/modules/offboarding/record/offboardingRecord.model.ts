@@ -279,7 +279,7 @@ const offboardingRecordSchema = new Schema<IOffboardingRecordDocument>(
       },
       inspectionPassed: { type: Boolean, default: true },
       totalDeductions: { type: Number, default: 0 },
-      clearedBy: { type: String, default: 'Marcus Vance' },
+      clearedBy: { type: String, default: '' },
       clearedAt: { type: String, default: () => new Date().toISOString().split('T')[0] },
       isFullyCleared: { type: Boolean, default: true },
     },

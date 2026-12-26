@@ -1,3 +1,4 @@
+import { uniqueRef } from '../../../common/utils/uniqueRef';
 import { paymentApplicationRepository, PaymentApplicationRepository } from './paymentApplication.repository';
 import {
   IPaymentApplicationDocument,
@@ -30,7 +31,7 @@ export class PaymentApplicationService {
   }
 
   async create(data: CreatePaymentApplicationDTO): Promise<IPaymentApplicationDocument> {
-    const applicationId = `PAY-APP-${Math.floor(100 + Math.random() * 900)}`;
+    const applicationId = uniqueRef('PAY-APP');
     const apiKeyMasked = this.maskKey(data.apiKey);
     const webhookSecretMasked = this.maskKey(data.webhookSecret);
 
@@ -44,9 +45,9 @@ export class PaymentApplicationService {
       webhookSecretMasked,
       autoDisburse: data.autoDisburse ?? false,
       disbursementDay: data.disbursementDay || 25,
-      status: 'Active',
-      lastSyncStatus: 'Success',
-      lastSync: new Date().toISOString(),
+      // Nothing has been verified or synced yet (no provider connector exists).
+      status: 'Pending',
+      lastSyncStatus: 'Pending',
       notes: data.notes,
     });
   }
@@ -68,35 +69,22 @@ export class PaymentApplicationService {
     return updated!;
   }
 
-  async testConnection(id: string): Promise<{ success: boolean; latencyMs: number; message: string; verifiedAt: string }> {
+  /**
+   * No payment-provider connector is implemented, and only a masked copy of the API key is stored,
+   * so the server cannot reach or authenticate to the provider. These endpoints say so instead of
+   * reporting an invented success, and they leave the integration's status unchanged.
+   */
+  async testConnection(id: string): Promise<never> {
     const app = await this.getById(id);
-    const latencyMs = Math.floor(45 + Math.random() * 80);
-    const verifiedAt = new Date().toISOString();
-
-    await this.repo.update(id, {
-      testedAt: verifiedAt,
-      lastSyncStatus: 'Success',
-      status: 'Active',
-    });
-
-    return {
-      success: true,
-      latencyMs,
-      message: `Connection to ${app.provider} (${app.environment}) verified successfully. Webhook handshake OK.`,
-      verifiedAt,
-    };
+    throw new AppError(
+      `Connection testing for ${app.provider} is not available: no payment-provider connector is installed on this server.`,
+      501
+    );
   }
 
-  async sync(id: string): Promise<IPaymentApplicationDocument> {
-    await this.getById(id);
-    const lastSync = new Date().toISOString();
-
-    const updated = await this.repo.update(id, {
-      lastSync,
-      lastSyncStatus: 'Success',
-    });
-
-    return updated!;
+  async sync(id: string): Promise<never> {
+    const app = await this.getById(id);
+    throw new AppError(`Syncing with ${app.provider} is not available: no payment-provider connector is installed on this server.`, 501);
   }
 
   async delete(id: string): Promise<void> {

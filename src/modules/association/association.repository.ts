@@ -1,5 +1,7 @@
+import { escapeRegex } from '../../common/utils/regex';
 import { AssociationModel } from './association.model';
 import { IAssociation, IAssociationDocument, IAssociationFilterParams, IAssociationOverviewStats } from './association.types';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class AssociationRepository {
   public model = AssociationModel;
@@ -10,14 +12,15 @@ export class AssociationRepository {
 
   async findPendingDuplicate(employeeName: string, targetDepartment: string): Promise<IAssociationDocument | null> {
     return this.model.findOne({
-      employeeName: { $regex: new RegExp(`^${employeeName.trim()}$`, 'i') },
-      targetDepartment: { $regex: new RegExp(`^${targetDepartment.trim()}$`, 'i') },
+      employeeName: { $regex: new RegExp(`^${escapeRegex(String(employeeName.trim()))}$`, 'i') },
+      targetDepartment: { $regex: new RegExp(`^${escapeRegex(String(targetDepartment.trim()))}$`, 'i') },
       status: 'Pending',
       isExisting: false,
     }).exec();
   }
 
   async seedInitialDataIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await this.model.countDocuments();
     if (count > 0) return;
 
@@ -276,24 +279,24 @@ export class AssociationRepository {
     }
 
     if (params.department) {
-      filter.department = { $regex: new RegExp(params.department, 'i') };
+      filter.department = { $regex: new RegExp(escapeRegex(String(params.department)), 'i') };
     }
 
     if (params.targetDepartment) {
-      filter.targetDepartment = { $regex: new RegExp(params.targetDepartment, 'i') };
+      filter.targetDepartment = { $regex: new RegExp(escapeRegex(String(params.targetDepartment)), 'i') };
     }
 
     if (params.associationType) {
-      filter.associationType = { $regex: new RegExp(params.associationType, 'i') };
+      filter.associationType = { $regex: new RegExp(escapeRegex(String(params.associationType)), 'i') };
     }
 
     if (params.employeeName) {
-      filter.employeeName = { $regex: new RegExp(params.employeeName, 'i') };
+      filter.employeeName = { $regex: new RegExp(escapeRegex(String(params.employeeName)), 'i') };
     }
 
     if (params.search && params.search.trim()) {
       const q = params.search.trim();
-      const regex = new RegExp(q, 'i');
+      const regex = new RegExp(escapeRegex(String(q)), 'i');
       filter.$or = [
         { associationCode: regex },
         { employeeName: regex },

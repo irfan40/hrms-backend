@@ -1,6 +1,7 @@
 import { FinanceRequestModel } from './financeRequest.model';
 import { IFinanceRequestDocument, FinanceRequestQueryParams } from '../payroll.types';
 import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class FinanceRequestRepository {
   async create(data: Partial<IFinanceRequestDocument>): Promise<IFinanceRequestDocument> {
@@ -13,7 +14,7 @@ export class FinanceRequestRepository {
   }
 
   async update(id: string, data: Partial<IFinanceRequestDocument>): Promise<IFinanceRequestDocument | null> {
-    return FinanceRequestModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return FinanceRequestModel.findByIdAndUpdate<IFinanceRequestDocument>(id, { $set: data as Record<string, unknown> }, { new: true });
   }
 
   async delete(id: string): Promise<IFinanceRequestDocument | null> {
@@ -58,6 +59,7 @@ export class FinanceRequestRepository {
   }
 
   async seedIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await FinanceRequestModel.countDocuments();
     if (count > 0) return;
     const today = new Date().toISOString().split('T')[0];

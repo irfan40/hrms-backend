@@ -243,7 +243,7 @@ describe('Monitoring Inhouse Assets / Association Module Integration Tests', () 
       expect(res.body.data.status).toBe('Active');
       expect(res.body.data.isExisting).toBe(true);
       expect(res.body.data.effectiveDate).toBeDefined();
-      expect(res.body.data.approvalDetails.approvedBy).toBe('Head of Engineering');
+      expect(res.body.data.approvalDetails.approvedBy).toBe('Test Admin') // recorded from the session, not the request body;
       expect(res.body.data.history.length).toBe(2);
       expect(res.body.data.history[1].action).toBe('Request Approved & Association Activated');
 

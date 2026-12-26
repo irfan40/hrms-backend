@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../common/utils/partialUpdate';
 
 export const createEventSchema = z.object({
   title: z.string().min(1, 'Event title is required'),
@@ -57,7 +58,7 @@ export const createEventSchema = z.object({
   emailNotifications: z.boolean().default(true),
 });
 
-export const updateEventSchema = createEventSchema.partial();
+export const updateEventSchema = partialUpdate(createEventSchema);
 
 export const createTaskSchema = z.object({
   id: z.string().optional(),
@@ -70,7 +71,7 @@ export const createTaskSchema = z.object({
   progress: z.number().optional(),
 });
 
-export const updateTaskSchema = createTaskSchema.partial();
+export const updateTaskSchema = partialUpdate(createTaskSchema);
 
 export const createSupportEventSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -86,7 +87,7 @@ export const createSupportEventSchema = z.object({
   replaysCount: z.number().default(0),
 });
 
-export const updateSupportEventSchema = createSupportEventSchema.partial().extend({
+export const updateSupportEventSchema = partialUpdate(createSupportEventSchema).extend({
   reply: z
     .object({
       id: z.string().optional(),
@@ -111,7 +112,7 @@ export const createNewsletterSchema = z.object({
   likedBy: z.array(z.string()).optional(),
 });
 
-export const updateNewsletterSchema = createNewsletterSchema.partial();
+export const updateNewsletterSchema = partialUpdate(createNewsletterSchema);
 
 export const createExpenseSchema = z.object({
   id: z.string().optional(),
@@ -131,11 +132,11 @@ export const createBudgetSchema = z.object({
   allocated: z.number().min(0, 'Allocated budget must be non-negative'),
   spent: z.number().default(0),
   status: z.enum(['Approved', 'Pending Review', 'Over Budget', 'Rejected']).default('Pending Review'),
-  owner: z.string().default('Sarah Joseph'),
+  owner: z.string().default(''),
   expenses: z.array(createExpenseSchema).optional(),
 });
 
-export const updateBudgetSchema = createBudgetSchema.partial();
+export const updateBudgetSchema = partialUpdate(createBudgetSchema);
 
 export const queryEventSchema = z.object({
   page: z.union([z.string(), z.number()]).optional(),

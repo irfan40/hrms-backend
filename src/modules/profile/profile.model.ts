@@ -15,21 +15,22 @@ export interface IUserProfileDocument extends Omit<IUserProfile, '_id'>, Documen
 const UserProfileSchema = new Schema<IUserProfileDocument>(
   {
     userId: { type: String, required: true, unique: true, index: true, default: 'default' },
-    name: { type: String, required: true, trim: true, default: 'Alex Morgan' },
-    nickname: { type: String, trim: true, default: 'Alex' },
-    email: { type: String, trim: true, lowercase: true, default: 'alex.morgan@example.com' },
-    phone: { type: String, trim: true, default: '+1 (555) 019-2834' },
-    avatarText: { type: String, trim: true, default: 'A' },
-    birthday: { type: String, trim: true, default: 'October 14, 1994' },
-    gender: { type: String, trim: true, default: 'Rather not say' },
+    name: { type: String, required: true, trim: true },
+    nickname: { type: String, trim: true, default: '' },
+    email: { type: String, trim: true, lowercase: true, default: '' },
+    phone: { type: String, trim: true, default: '' },
+    avatarText: { type: String, trim: true, default: '' },
+    birthday: { type: String, trim: true, default: '' },
+    gender: { type: String, trim: true, default: '' },
+    // Legacy field; sign-in passwords live on the User account.
     passwordHash: { type: String, select: false },
-    passwordLastChanged: { type: String, default: 'Aug 8, 2023' },
+    passwordLastChanged: { type: String, default: '' },
   },
   {
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id?.toString();
+        (ret as Record<string, unknown>).id = ret._id?.toString();
         delete (ret as any)._id;
         delete (ret as any).__v;
         delete (ret as any).passwordHash;
@@ -72,7 +73,7 @@ const UserPreferencesSchema = new Schema<IUserPreferencesDocument>(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id?.toString();
+        (ret as Record<string, unknown>).id = ret._id?.toString();
         delete (ret as any)._id;
         delete (ret as any).__v;
       },
@@ -118,7 +119,7 @@ const SecuritySettingsSchema = new Schema<ISecuritySettingsDocument>(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id?.toString();
+        (ret as Record<string, unknown>).id = ret._id?.toString();
         delete (ret as any)._id;
         delete (ret as any).__v;
       },
@@ -147,18 +148,14 @@ const UserContactsSchema = new Schema<IUserContactsDocument>(
     userId: { type: String, required: true, unique: true, index: true, default: 'default' },
     contacts: {
       type: [ContactSchema],
-      default: [
-        { id: 'c_1', name: 'Sarah Connor', email: 'sarah@example.com', avatarText: 'S' },
-        { id: 'c_2', name: 'John Doe', email: 'john@example.com', avatarText: 'J' },
-        { id: 'c_3', name: 'Emma Watson', email: 'emma@example.com', avatarText: 'E' },
-      ],
+      default: [],
     },
   },
   {
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id?.toString();
+        (ret as Record<string, unknown>).id = ret._id?.toString();
         delete (ret as any)._id;
         delete (ret as any).__v;
       },
@@ -188,17 +185,14 @@ const UserSubscriptionsSchema = new Schema<IUserSubscriptionsDocument>(
     userId: { type: String, required: true, unique: true, index: true, default: 'default' },
     subscriptions: {
       type: [SubscriptionItemSchema],
-      default: [
-        { id: 'sub_1', title: 'HRMS Storage Plus', description: '100 GB Cloud Storage', cost: '$1.99/mo', status: 'Active' },
-        { id: 'sub_2', title: 'HRMS Security Pass', description: 'Advanced protection suite', cost: '$4.99/mo', status: 'Active' },
-      ],
+      default: [],
     },
   },
   {
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id?.toString();
+        (ret as Record<string, unknown>).id = ret._id?.toString();
         delete (ret as any)._id;
         delete (ret as any).__v;
       },
@@ -225,7 +219,7 @@ const UserNotificationSchema = new Schema<IUserNotificationDocument>(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = ret._id?.toString();
+        (ret as Record<string, unknown>).id = ret._id?.toString();
         delete (ret as any)._id;
         delete (ret as any).__v;
       },

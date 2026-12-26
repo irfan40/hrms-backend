@@ -19,9 +19,4 @@ router
   .get(performanceController.getTrackers)
   .post(performanceController.createTracker);
 
-// Appraisal Summary
-router
-  .route('/appraisal/summary')
-  .get(performanceController.getAppraisalSummary);
-
 export default router;

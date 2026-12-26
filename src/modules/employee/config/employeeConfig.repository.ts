@@ -21,7 +21,7 @@ export class EmployeeConfigRepository {
   }
 
   async saveConfig(data: Partial<IEmployeeConfig>): Promise<IEmployeeConfig> {
-    return await EmployeeConfigModel.findOneAndUpdate({}, data, { upsert: true, new: true });
+    return await EmployeeConfigModel.findOneAndUpdate<IEmployeeConfig>({}, data, { upsert: true, new: true });
   }
 }
 

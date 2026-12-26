@@ -2,6 +2,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { app } from '../src/app';
+import { config } from '../src/common/config/env';
 
 let mongoServer: MongoMemoryServer;
 
@@ -31,10 +32,22 @@ describe('Admin Module Backend API Integration Tests', () => {
       expect(res.status).toBe(404);
     });
 
-    it('should allow DELETE request on purge endpoint and purge data', async () => {
-      const res = await request(app).delete('/api/v1/admin/purge-admin-data');
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
+    it('should refuse DELETE while purge is disabled', async () => {
+      const res = await request(app).delete('/api/v1/admin/purge-admin-data').send({ confirm: 'PURGE_ADMIN_DATA' });
+      expect(res.status).toBe(403);
+    });
+
+    it('should require explicit confirmation when purge is enabled, then purge', async () => {
+      config.ENABLE_DATA_PURGE = true;
+      try {
+        const unconfirmed = await request(app).delete('/api/v1/admin/purge-admin-data').send({});
+        expect(unconfirmed.status).toBe(400);
+        const res = await request(app).delete('/api/v1/admin/purge-admin-data').send({ confirm: 'PURGE_ADMIN_DATA' });
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+      } finally {
+        config.ENABLE_DATA_PURGE = false;
+      }
     });
   });
 
@@ -87,6 +100,16 @@ describe('Admin Module Backend API Integration Tests', () => {
       const res = await request(app).get(`/api/v1/admin/users/${createdUserId}`);
       expect(res.status).toBe(200);
       expect(res.body.data.username).toBe('john_doe');
+    });
+
+    it('should refuse to disable or delete the last enabled administrator', async () => {
+      const disable = await request(app).patch(`/api/v1/admin/users/${createdUserId}/status`).send({ status: 'Disabled' });
+      expect(disable.status).toBe(400);
+      const del = await request(app).delete(`/api/v1/admin/users/${createdUserId}`);
+      expect(del.status).toBe(400);
+      // A second administrator makes the first one removable.
+      const second = await request(app).post('/api/v1/admin/users').send({ username: 'second_admin', role: 'Admin', empName: 'Second Admin' });
+      expect(second.status).toBe(201);
     });
 
     it('should update user status', async () => {
@@ -339,18 +362,42 @@ describe('Admin Module Backend API Integration Tests', () => {
       expect(res.body.data.localization.language).toBe('en_CA');
     });
 
-    it('should validate and send test email via /configuration/test-email', async () => {
+    it('reports that email is not configured instead of pretending to send', async () => {
       const res = await request(app)
         .post('/api/v1/admin/configuration/test-email')
-        .send({
-          sendAsEmail: 'admin@huremaso.org',
-          mailSentEngine: 'SMTP',
-          smtpHost: 'mail.huremaso.org',
-        });
+        .send({ sendAsEmail: 'admin@huremaso.org', smtpHost: 'mail.attacker.example' });
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.message).toContain('admin@huremaso.org');
+      expect(res.status).toBe(503);
+      expect(res.body.success).toBe(false);
+    });
+
+    it('never returns stored credentials and keeps them when the form sends a blank', async () => {
+      await request(app).put('/api/v1/admin/configuration').send({
+        ldapAuth: { enabled: true, serverUrl: 'ldap.example.com', bindPassword: 'S3cret-bind-pw' },
+        oauthClients: [{ id: 'c1', name: 'Portal', clientSecret: 'sec_abcdef' }],
+      });
+      const read = await request(app).get('/api/v1/admin/configuration');
+      expect(JSON.stringify(read.body)).not.toContain('S3cret-bind-pw');
+      expect(JSON.stringify(read.body)).not.toContain('sec_abcdef');
+      expect(read.body.data.ldapAuth.bindPasswordSet).toBe(true);
+
+      await request(app).put('/api/v1/admin/configuration').send({
+        ldapAuth: { enabled: true, serverUrl: 'ldap2.example.com', bindPassword: '' },
+        oauthClients: [{ id: 'c1', name: 'Portal 2', clientSecret: '' }],
+      });
+      const { ConfigurationModel } = await import('../src/modules/admin/config/config.model');
+      const stored: any = await ConfigurationModel.findOne().lean();
+      expect(stored.ldapAuth.bindPassword).toBe('S3cret-bind-pw');
+      expect(stored.oauthClients[0].clientSecret).toBe('sec_abcdef');
+      expect(stored.ldapAuth.serverUrl).toBe('ldap2.example.com');
+    });
+
+    it('keeps system configuration from users without the Admin role', async () => {
+      const { rawRequest, bearer } = await import('./setup/authedSupertest');
+      for (const role of ['ESS', 'HR', 'Manager'] as const) {
+        const res = await rawRequest(app).get('/api/v1/admin/configuration').set('Authorization', bearer({ role }));
+        expect(res.status).toBe(403);
+      }
     });
 
     it('should reject invalid email for test email endpoint', async () => {
@@ -364,18 +411,13 @@ describe('Admin Module Backend API Integration Tests', () => {
       expect(res.body.success).toBe(false);
     });
 
-    it('should validate and test LDAP connection via /configuration/test-ldap', async () => {
+    it('says LDAP cannot be tested because it is not implemented', async () => {
       const res = await request(app)
         .post('/api/v1/admin/configuration/test-ldap')
-        .send({
-          serverUrl: 'ldap.example.com',
-          port: 389,
-          bindDn: 'cn=admin,dc=example,dc=com',
-        });
+        .send({ serverUrl: 'ldap.example.com', port: 389 });
 
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(true);
-      expect(res.body.data.connected).toBe(true);
+      expect(res.status).toBe(501);
+      expect(res.body.success).toBe(false);
     });
 
     it('should reject invalid serverUrl for test LDAP endpoint', async () => {

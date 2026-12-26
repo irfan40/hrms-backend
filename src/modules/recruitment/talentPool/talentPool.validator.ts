@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partialUpdate } from '../../../common/utils/partialUpdate';
 
 const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid MongoDB ObjectId');
 
@@ -10,7 +11,7 @@ export const createTalentPoolSchema = z.object({
   status: z.enum(['Active', 'Archived']).optional().default('Active'),
 });
 
-export const updateTalentPoolSchema = createTalentPoolSchema.partial();
+export const updateTalentPoolSchema = partialUpdate(createTalentPoolSchema);
 
 export const addCandidateToPoolSchema = z.object({
   candidateId: objectIdSchema,

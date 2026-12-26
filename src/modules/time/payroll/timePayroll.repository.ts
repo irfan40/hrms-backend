@@ -1,5 +1,7 @@
+import { escapeRegex } from '../../../common/utils/regex';
 import { TimePayrollModel } from './timePayroll.model';
 import { ITimePayrollDocument, TimePayrollQueryParams, ITimePayrollSummary } from './timePayroll.types';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 
 export class TimePayrollRepository {
   async create(data: Partial<ITimePayrollDocument>): Promise<ITimePayrollDocument> {
@@ -28,9 +30,9 @@ export class TimePayrollRepository {
 
     if (params.search) {
       query.$or = [
-        { recordId: { $regex: params.search, $options: 'i' } },
-        { name: { $regex: params.search, $options: 'i' } },
-        { dept: { $regex: params.search, $options: 'i' } },
+        { recordId: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { name: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
+        { dept: { $regex: escapeRegex(String(params.search)), $options: 'i' } },
       ];
     }
 
@@ -39,7 +41,7 @@ export class TimePayrollRepository {
     }
 
     if (params.dept) {
-      query.dept = { $regex: params.dept, $options: 'i' };
+      query.dept = { $regex: escapeRegex(String(params.dept)), $options: 'i' };
     }
 
     if (params.status) {
@@ -86,23 +88,24 @@ export class TimePayrollRepository {
       }
     });
 
-    const defaultHours = totalHours > 0 ? totalHours : 14820;
-    const defaultShift = totalShiftAllowance > 0 ? totalShiftAllowance : 18450;
-    const defaultLop = totalLop > 0 ? totalLop : 2120;
+    const defaultHours = totalHours;
+    const defaultShift = totalShiftAllowance;
+    const defaultLop = totalLop;
 
     return {
       totalPayableHoursLogged: defaultHours,
       totalPayableHoursLoggedText: `${defaultHours.toLocaleString('en-US')} hrs`,
-      complianceRate: '99.2% attendance compliance',
+      complianceRate: all.length > 0 ? `${processedCount} of ${all.length} records processed` : 'No records yet',
       shiftDifferentialAllowance: defaultShift,
       shiftDifferentialAllowanceText: `$${defaultShift.toLocaleString('en-US')}`,
       unpaidLopDeductions: defaultLop,
       unpaidLopDeductionsText: `-$${defaultLop.toLocaleString('en-US')}`,
-      totalProcessedCount: processedCount || 4,
+      totalProcessedCount: processedCount,
     };
   }
 
   async seedDefaultRecordsIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     const count = await TimePayrollModel.countDocuments();
     if (count === 0) {
       const defaults: Partial<ITimePayrollDocument>[] = [

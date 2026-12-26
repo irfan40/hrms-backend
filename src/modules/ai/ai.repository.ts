@@ -1,3 +1,5 @@
+import mongoose from 'mongoose';
+import { escapeRegex } from '../../common/utils/regex';
 import {
   FlightRiskModel,
   SkillGapModel,
@@ -32,6 +34,7 @@ import { LeaveRequestModel } from '../employee/leave/leave.model';
 import { AttendanceModel } from '../time/attendance/attendance.model';
 import { PerformanceAppraisalModel } from '../performance/performanceAppraisal.model';
 import { EmployeeDocumentModel } from '../employee/documents/document.model';
+import { demoSeedEnabled } from '../../common/utils/demoSeed';
 
 export class AIRepository {
   // ================= INITIAL KNOWLEDGE BASE SEED DEFINITION =================
@@ -271,6 +274,7 @@ export class AIRepository {
   // ================= SEED INITIAL DATA =================
 
   async seedInitialDataIfEmpty(): Promise<void> {
+    if (!demoSeedEnabled()) return;
     // 1. Flight Risks
     const flightRiskCount = await FlightRiskModel.countDocuments();
     if (flightRiskCount === 0) {
@@ -520,7 +524,8 @@ export class AIRepository {
     categories: string[];
     timestamp: string;
   }> {
-    const rawData = this.getInitialKnowledgeDocuments();
+    // The built-in policy documents are samples, so only demo servers load them.
+    const rawData = demoSeedEnabled() ? this.getInitialKnowledgeDocuments() : [];
 
     // Upsert Knowledge Documents
     let totalChunks = 0;
@@ -528,7 +533,7 @@ export class AIRepository {
 
     for (const item of rawData) {
       categoriesSet.add(item.doc.category as string);
-      await KnowledgeDocumentModel.findOneAndUpdate(
+      await KnowledgeDocumentModel.findOneAndUpdate<IKnowledgeDocumentDocument>(
         { documentId: item.doc.documentId },
         { ...item.doc, chunkCount: item.chunks.length },
         { upsert: true, new: true }
@@ -545,7 +550,7 @@ export class AIRepository {
     }
 
     return {
-      status: 'Knowledge Base Synced',
+      status: rawData.length > 0 ? 'Knowledge Base Synced' : 'No policy documents to sync',
       syncedEntities: rawData.length,
       chunksCount: totalChunks,
       categories: Array.from(categoriesSet),
@@ -611,135 +616,66 @@ export class AIRepository {
 
   // ================= DYNAMIC CONTEXT RETRIEVAL (HRMS DB LOOKUP) =================
 
-  async getEmployeeContext(query: string, userId = 'user-1', userName = 'Sarah Joseph'): Promise<Record<string, any>> {
-    const context: Record<string, any> = {
-      userId,
-      userName,
-    };
+  /**
+   * HR context for the assistant, about the signed-in user only: their linked employee record
+   * (by the session's employeeId) and that record's own leave, appraisal and attendance.
+   * Nothing is looked up from names typed into the question, so nobody can read a colleague's data.
+   */
+  async getEmployeeContext(_query: string, userId = '', userName = '', employeeId = ''): Promise<Record<string, any>> {
+    const context: Record<string, any> = { userId, userName };
+    const unlinked = { id: '', employeeId: '', name: userName, department: '', jobTitle: '', joiningDate: '', email: '' };
 
     try {
-      // 1. Check if an employee matches userName or userId
       let employee: any = null;
-      if (EmployeeModel) {
-        employee = await EmployeeModel.findOne({
-          $or: [
-            { employeeId: userId },
-            { firstName: { $regex: new RegExp(userName.split(' ')[0], 'i') } },
-            { email: { $regex: new RegExp(userName.replace(/\s+/g, '.'), 'i') } },
-          ],
-        }).lean().exec();
-
-        // If not found, look for any employee name mentioned in query
-        if (!employee) {
-          const words = query.split(/\s+/).filter(w => w.length > 3);
-          for (const word of words) {
-            const found = await EmployeeModel.findOne({
-              $or: [
-                { firstName: { $regex: new RegExp(word, 'i') } },
-                { lastName: { $regex: new RegExp(word, 'i') } },
-                { employeeId: { $regex: new RegExp(word, 'i') } },
-              ],
-            }).lean().exec();
-            if (found) {
-              employee = found;
-              break;
-            }
-          }
-        }
+      const linked = employeeId.trim();
+      if (linked && EmployeeModel) {
+        employee = mongoose.Types.ObjectId.isValid(linked)
+          ? await EmployeeModel.findById(linked).lean().exec()
+          : await EmployeeModel.findOne({ employeeId: linked }).lean().exec();
+      }
+      if (!employee) {
+        context.employee = unlinked;
+        context.leaveBalance = [];
+        return context;
       }
 
-      if (employee) {
-        context.employee = {
-          id: employee.id || employee._id,
-          employeeId: employee.employeeId || 'EMP-1042',
-          name: `${employee.firstName || ''} ${employee.lastName || ''}`.trim() || userName,
-          department: employee.jobDetails?.department || employee.department || 'Engineering',
-          jobTitle: employee.jobDetails?.jobTitle || employee.jobTitle || 'Senior Frontend Developer',
-          joiningDate: employee.joiningDate || '2023-01-15',
-          email: employee.email || 'sarah.joseph@huremaso.internal',
-        };
-      } else {
-        context.employee = {
-          id: 'emp-sarah',
-          employeeId: 'EMP-1042',
-          name: userName || 'Sarah Joseph',
-          department: 'Engineering',
-          jobTitle: 'Senior Frontend Developer',
-          joiningDate: '2023-01-15',
-          email: 'sarah.joseph@huremaso.internal',
-        };
-      }
-
-      // 2. Fetch leave balance and recent leave requests
-      if (LeaveRequestModel) {
-        const empName = context.employee.name;
-        const leaveRecords = await LeaveRequestModel.find({
-          $or: [
-            { employeeName: { $regex: new RegExp(empName.split(' ')[0], 'i') } },
-            { employeeId: context.employee.employeeId },
-          ],
-        })
-          .sort({ createdAt: -1 })
-          .limit(3)
-          .lean()
-          .exec();
-
-        context.leaveHistory = leaveRecords;
-        context.leaveBalance = {
-          annualLeaveTotal: 20,
-          annualLeaveUsed: leaveRecords.filter(l => l.status === 'Approved').reduce((acc, l) => acc + (l.numberOfDays || 1), 4),
-          annualLeaveRemaining: 16,
-          sickLeaveRemaining: 9,
-          maternityEligible: true,
-        };
-      }
-
-      // 3. Fetch recent performance appraisal
-      if (PerformanceAppraisalModel) {
-        const appraisal = await PerformanceAppraisalModel.findOne({
-          $or: [
-            { employeeName: { $regex: new RegExp(context.employee.name.split(' ')[0], 'i') } },
-            { employeeId: context.employee.employeeId },
-          ],
-        }).lean().exec();
-
-        if (appraisal) {
-          context.performance = {
-            score: appraisal.reportsAi?.overallAiScore || (appraisal as any).overallScore || 4.2,
-            tier: appraisal.reportsAi?.performanceTier || 'Top 10% Contributor',
-            peerSentiment: appraisal.reportsAi?.peerSentimentRating || 94,
-          };
-        } else {
-          context.performance = {
-            score: 4.2,
-            tier: 'High Performer (Band 4)',
-            peerSentiment: 92,
-          };
-        }
-      }
-
-      // 4. Fetch recent attendance & overtime info
-      if (AttendanceModel) {
-        const attendance = await AttendanceModel.find({
-          $or: [
-            { employeeName: { $regex: new RegExp(context.employee.name.split(' ')[0], 'i') } },
-            { employeeId: context.employee.id },
-          ],
-        })
-          .sort({ date: -1 })
-          .limit(5)
-          .lean()
-          .exec();
-
-        context.recentAttendance = attendance;
-      }
-    } catch (err) {
-      // Graceful fallback if other models throw in test environment
+      const name = employee.name || `${employee.firstName || ''} ${employee.lastName || ''}`.trim();
       context.employee = {
-        name: userName || 'Sarah Joseph',
-        department: 'Engineering',
-        jobTitle: 'Senior Frontend Developer',
+        id: String(employee._id),
+        employeeId: employee.employeeId || '',
+        name,
+        department: employee.department || '',
+        jobTitle: employee.jobTitle || '',
+        joiningDate: employee.joiningDate || '',
+        email: employee.email || '',
       };
+      const mine = [{ employeeId: employee._id }, { employeeId: employee.employeeId }, { employeeName: name }];
+
+      if (LeaveRequestModel) {
+        context.leaveHistory = await LeaveRequestModel.find({ $or: mine }).sort({ createdAt: -1 }).limit(3).lean().exec();
+        try {
+          const { leaveService } = await import('../employee/leave/leave.service');
+          context.leaveBalance = name ? await leaveService.getBalances(name) : [];
+        } catch {
+          context.leaveBalance = [];
+        }
+      }
+
+      if (PerformanceAppraisalModel) {
+        const appraisal: any = await PerformanceAppraisalModel.findOne({ $or: mine }).sort({ createdAt: -1 }).lean().exec();
+        const score = appraisal?.reportsAi?.overallAiScore ?? appraisal?.overallScore;
+        // Only a recorded appraisal is reported; no rating is assumed.
+        context.performance = appraisal && score !== undefined
+          ? { score, tier: appraisal.reportsAi?.performanceTier || '', peerSentiment: appraisal.reportsAi?.peerSentimentRating }
+          : null;
+      }
+
+      if (AttendanceModel) {
+        context.recentAttendance = await AttendanceModel.find({ $or: mine }).sort({ date: -1 }).limit(5).lean().exec();
+      }
+    } catch {
+      context.employee = unlinked;
+      context.leaveBalance = [];
     }
 
     return context;
@@ -766,22 +702,21 @@ export class AIRepository {
       actualEmployeeCount = 0;
     }
 
-    const totalEvaluated = actualEmployeeCount > 0 ? actualEmployeeCount : 145;
-    const projectedTurnover = Number((((highCount * 0.45 + medCount * 0.15) / totalEvaluated) * 100).toFixed(1));
-    const retentionScore = Number((100 - projectedTurnover).toFixed(1));
-    const workforceHealthIndex = Math.min(100, Math.max(70, Math.round(retentionScore - (highCount * 1.5))));
+    const totalEvaluated = actualEmployeeCount;
+    const projectedTurnover = totalEvaluated > 0
+      ? Number((((highCount * 0.45 + medCount * 0.15) / totalEvaluated) * 100).toFixed(1))
+      : 0;
+    const retentionScore = totalEvaluated > 0 ? Number((100 - projectedTurnover).toFixed(1)) : 0;
+    const workforceHealthIndex = totalEvaluated > 0
+      ? Math.min(100, Math.max(0, Math.round(retentionScore - (highCount * 1.5))))
+      : 0;
 
     // Aggregate department risk breakdown
     const risks = await FlightRiskModel.find().lean().exec();
-    const departmentRiskDistribution: Record<string, { high: number; medium: number; low: number }> = {
-      Engineering: { high: 0, medium: 0, low: 0 },
-      'Product Design': { high: 0, medium: 0, low: 0 },
-      Recruitment: { high: 0, medium: 0, low: 0 },
-      Sales: { high: 0, medium: 0, low: 0 },
-    };
+    const departmentRiskDistribution: Record<string, { high: number; medium: number; low: number }> = {};
 
     for (const r of risks) {
-      const dept = r.department || 'Engineering';
+      const dept = r.department || 'Unassigned';
       if (!departmentRiskDistribution[dept]) {
         departmentRiskDistribution[dept] = { high: 0, medium: 0, low: 0 };
       }
@@ -792,10 +727,10 @@ export class AIRepository {
     }
 
     return {
-      projectedTurnoverRate: projectedTurnover > 0 ? projectedTurnover : 2.1,
+      projectedTurnoverRate: projectedTurnover,
       industryTurnoverBenchmark: 5.0,
-      retentionScore: retentionScore > 0 ? retentionScore : 94.2,
-      workforceHealthIndex: workforceHealthIndex || 92,
+      retentionScore,
+      workforceHealthIndex,
       totalEmployeesEvaluated: totalEvaluated,
       highRiskCount: highCount,
       mediumRiskCount: medCount,
@@ -825,7 +760,7 @@ export class AIRepository {
   }
 
   async updateFlightRisk(id: string, data: Partial<IFlightRisk>): Promise<IFlightRiskDocument | null> {
-    return FlightRiskModel.findByIdAndUpdate(id, data, { new: true, runValidators: true }).exec();
+    return FlightRiskModel.findByIdAndUpdate<IFlightRiskDocument>(id, data, { new: true, runValidators: true }).exec();
   }
 
   async deleteFlightRisk(id: string): Promise<IFlightRiskDocument | null> {
@@ -871,7 +806,7 @@ export class AIRepository {
     return AIConversationModel.findOne({ conversationId }).exec();
   }
 
-  async getOrCreateConversation(conversationId: string, userId = 'user-1', userName = 'Sarah Joseph'): Promise<IAIConversationDocument> {
+  async getOrCreateConversation(conversationId: string, userId = 'user-1', userName = ''): Promise<IAIConversationDocument> {
     let conv = await AIConversationModel.findOne({ conversationId }).exec();
     if (!conv) {
       conv = await AIConversationModel.create({
@@ -883,7 +818,7 @@ export class AIRepository {
           {
             id: '1',
             sender: 'ai',
-            text: 'Hello Sarah! I am your HUREMASO AI Assistant. You can ask me anything about company policies, payroll status, leave balances, performance reviews, or request AI-generated HR drafts!',
+            text: `Hello${userName ? ` ${userName}` : ''}. Ask about your leave balance, retention figures or policies in the knowledge base, or ask for a draft leave approval or onboarding checklist.`,
             timestamp: new Date().toISOString(),
             category: 'General',
           },
@@ -927,13 +862,14 @@ export class AIRepository {
   }
 
   async getEmployeeSentimentMetrics(): Promise<IEmployeeSentimentMetrics> {
+    // No pulse-survey source exists yet, so there is nothing to report.
     return {
-      sentimentScore: 8.6,
-      sentimentRating: 'Positive',
-      engagementIndex: 92,
-      sampleResponsesCount: 142,
-      topDrivers: ['Flexible Hybrid Work Hours', 'Transparent Leave Approvals', 'Inhouse Association Opportunities'],
-      keyRiskAreas: ['Q3 Weekend Overtime Spikes in Core Engineering'],
+      sentimentScore: 0,
+      sentimentRating: 'No data',
+      engagementIndex: 0,
+      sampleResponsesCount: 0,
+      topDrivers: [],
+      keyRiskAreas: [],
     };
   }
 
@@ -969,11 +905,12 @@ export class AIRepository {
     await this.seedInitialDataIfEmpty();
 
     const discrepancies: IComplianceDiscrepancy[] = [];
-    let scannedCount = 145;
+    let scannedCount = 0;
 
     try {
       // Check employee document model for missing or expired files
       if (EmployeeDocumentModel) {
+        scannedCount = await EmployeeDocumentModel.countDocuments().exec();
         const expiredDocs = await EmployeeDocumentModel.find({
           expiryDate: { $ne: '', $lt: new Date().toISOString().split('T')[0] },
         }).limit(5).lean().exec();
@@ -1010,7 +947,7 @@ export class AIRepository {
       discrepanciesFound: discrepancies.length,
       status,
       summary: discrepancies.length === 0
-        ? '100% Audit Ready — 0 compliance discrepancies found across all active statutory registers and employee files.'
+        ? `No discrepancies found in ${scannedCount} employee document${scannedCount === 1 ? '' : 's'}.`
         : `Audit Scan Complete — Score: ${readinessScore}%. ${discrepancies.length} non-critical document discrepancies flagged for remediation.`,
       discrepancies,
     };

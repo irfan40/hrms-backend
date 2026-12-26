@@ -1,3 +1,5 @@
+import { escapeRegex } from '../../../common/utils/regex';
+import { demoSeedEnabled } from '../../../common/utils/demoSeed';
 import { LetterTemplateModel, HrCommunicationModel, IssuedLetterModel } from './hrLetter.model';
 import {
   ILetterTemplate,
@@ -91,7 +93,7 @@ export class HrLetterRepository {
   }
 
   async updateTemplate(id: string, data: Partial<ILetterTemplate>): Promise<ILetterTemplate | null> {
-    return await LetterTemplateModel.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+    return await LetterTemplateModel.findByIdAndUpdate<ILetterTemplate>(id, data, { new: true, runValidators: true });
   }
 
   async deleteTemplate(id: string): Promise<boolean> {
@@ -123,14 +125,14 @@ export class HrLetterRepository {
 
     if (params.department && params.department !== 'all') {
       filter.$or = [
-        { department: new RegExp(params.department, 'i') },
-        { dept: new RegExp(params.department, 'i') },
-        { targetAudience: new RegExp(params.department, 'i') },
+        { department: new RegExp(escapeRegex(String(params.department)), 'i') },
+        { dept: new RegExp(escapeRegex(String(params.department)), 'i') },
+        { targetAudience: new RegExp(escapeRegex(String(params.department)), 'i') },
       ];
     }
 
     if (params.search && params.search.trim() !== '') {
-      const searchRegex = new RegExp(params.search.trim(), 'i');
+      const searchRegex = new RegExp(escapeRegex(String(params.search.trim())), 'i');
       const searchCondition = [
         { referenceNumber: searchRegex },
         { title: searchRegex },
@@ -166,7 +168,7 @@ export class HrLetterRepository {
 
     const comms = await query.exec();
 
-    if (comms.length === 0 && Object.keys(filter).length === 0) {
+    if (comms.length === 0 && Object.keys(filter).length === 0 && demoSeedEnabled()) {
       const sample = [
         {
           referenceNumber: 'MEMO-2026-0041',
@@ -285,7 +287,7 @@ export class HrLetterRepository {
   // ==========================================
   async getIssuedLetters(filter: any = {}): Promise<IIssuedLetter[]> {
     const records = await IssuedLetterModel.find(filter).sort({ createdAt: -1 });
-    if (records.length === 0 && Object.keys(filter).length === 0) {
+    if (records.length === 0 && Object.keys(filter).length === 0 && demoSeedEnabled()) {
       const sample = [
         {
           referenceNumber: 'LTR-2026-0012',

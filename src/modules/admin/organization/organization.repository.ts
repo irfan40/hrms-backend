@@ -7,22 +7,19 @@ export class OrganizationRepository {
     if (!org) {
       org = await OrganizationModel.create({
         name: 'HUREMASO',
-        regNumber: 'TX-90823812C',
-        taxId: 'TAX-884920',
-        phone: '1-876-267-6999',
-        fax: '1-876-267-7000',
-        email: 'info@huremaso.org',
-        addressStreet1: '324 Kochi Development Zone',
-        addressStreet2: 'Suite 400',
-        city: 'Kochi',
-        state: 'Kerala',
-        zipCode: '682030',
-        country: 'India',
-        notes: 'Primary corporate headquarters and offshore software engineering development center.',
-        locations: [
-          { name: 'Canadian Regional HQ', city: 'Ottawa', country: 'Canada', phone: '1-876-267-6999', employees: 1 },
-          { name: 'Kochi Development Center', city: 'Kochi', country: 'India', phone: '91-484-259110', employees: 5 },
-        ],
+        regNumber: '',
+        taxId: '',
+        phone: '',
+        fax: '',
+        email: '',
+        addressStreet1: '',
+        addressStreet2: '',
+        city: '',
+        state: '',
+        zipCode: '',
+        country: '',
+        notes: '',
+        locations: [],
       });
     }
     return org;

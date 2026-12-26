@@ -6,9 +6,10 @@ export const mongoIdSchema = z.string().refine(
   { message: 'Invalid ID format' }
 );
 
+// Self-service users may omit the employee: it is taken from their session.
 export const createLeaveRequestSchema = z.object({
-  employeeId: z.string().optional(),
-  employeeName: z.string().min(1, 'Employee name is required'),
+  employeeId: z.string().max(64).optional(),
+  employeeName: z.string().max(200).optional(),
   department: z.string().optional().default(''),
   leaveType: z.string().min(1, 'Leave type is required'),
   fromDate: z.string().min(1, 'From date is required'),
@@ -22,6 +23,7 @@ export const updateLeaveRequestStatusSchema = z.object({
 });
 
 export const assignLeaveSchema = z.object({
+  employeeId: z.string().max(64).optional(),
   employeeName: z.string().min(1, 'Employee name is required'),
   leaveType: z.string().min(1, 'Leave type is required'),
   fromDate: z.string().min(1, 'From date is required'),

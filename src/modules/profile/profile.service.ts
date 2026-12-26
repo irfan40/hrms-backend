@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { profileRepository, ProfileRepository } from './profile.repository';
 import { AppError } from '../../common/errors/AppError';
 import { IUpdateProfileDto, IUpdatePreferencesDto, IUpdateSecurityDto } from './profile.types';
@@ -20,26 +19,7 @@ export class ProfileService {
     return this.repo.updateProfile(userId, updates);
   }
 
-  async changePassword(userId = 'default', currentPassword: string, newPassword: string) {
-    const profileWithHash = await this.repo.getProfileWithPasswordHash(userId);
-    if (!profileWithHash) {
-      throw AppError.notFound('Profile not found');
-    }
-
-    // If no hash stored yet, accept any currentPassword (first-time setup)
-    if (profileWithHash.passwordHash) {
-      const isMatch = await bcrypt.compare(currentPassword, profileWithHash.passwordHash);
-      if (!isMatch) {
-        throw AppError.badRequest('Current password is incorrect');
-      }
-    }
-
-    const newHash = await bcrypt.hash(newPassword, 12);
-    const now = new Date();
-    const dateLabel = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    await this.repo.updatePasswordHash(userId, newHash, dateLabel);
-    return { message: 'Password changed successfully' };
-  }
+  // Password changes go through AuthService.changeOwnPassword (the User account).
 
   // ─── Preferences ─────────────────────────────────────────────────────────
 

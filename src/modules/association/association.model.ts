@@ -49,7 +49,7 @@ const associationSchema = new Schema<IAssociationDocument>(
     },
     requesterAvatar: {
       type: String,
-      default: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
+      default: '',
     },
     department: {
       type: String,

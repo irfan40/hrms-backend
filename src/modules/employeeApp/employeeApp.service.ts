@@ -1,3 +1,5 @@
+import { uniqueRef } from '../../common/utils/uniqueRef';
+import { escapeRegex } from '../../common/utils/regex';
 import { employeeAppRepository } from './employeeApp.repository';
 import {
   IEmployeeAppUser,
@@ -90,7 +92,7 @@ export class EmployeeAppService {
       filter.deviceType = query.deviceType;
     }
     if (query.search) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const searchRegex = new RegExp(escapeRegex(String(query.search.trim())), 'i');
       filter.$or = [
         { fullName: searchRegex },
         { email: searchRegex },
@@ -118,7 +120,7 @@ export class EmployeeAppService {
 
   async createAppUser(data: Partial<IEmployeeAppUser>): Promise<IEmployeeAppUserDocument> {
     if (!data.appUserId) {
-      data.appUserId = `APP-USR-${Math.floor(1000 + Math.random() * 9000)}`;
+      data.appUserId = uniqueRef('APP-USR');
     }
     const created = await employeeAppRepository.createUser(data);
 
@@ -263,7 +265,7 @@ export class EmployeeAppService {
       filter.priority = query.priority;
     }
     if (query.search) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const searchRegex = new RegExp(escapeRegex(String(query.search.trim())), 'i');
       filter.$or = [{ title: searchRegex }, { message: searchRegex }, { createdBy: searchRegex }];
     }
 
@@ -286,7 +288,7 @@ export class EmployeeAppService {
       data.sentAt = new Date();
     }
     const totalUsers = await employeeAppRepository.countUsers({ status: 'Active' });
-    data.totalRecipients = totalUsers || 100;
+    data.totalRecipients = totalUsers;
     data.readCount = 0;
 
     const created = await employeeAppRepository.createAnnouncement(data);
@@ -333,7 +335,7 @@ export class EmployeeAppService {
       filter.priority = query.priority;
     }
     if (query.search) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const searchRegex = new RegExp(escapeRegex(String(query.search.trim())), 'i');
       filter.$or = [
         { title: searchRegex },
         { details: searchRegex },
@@ -425,7 +427,7 @@ export class EmployeeAppService {
       filter.status = query.status;
     }
     if (query.search) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const searchRegex = new RegExp(escapeRegex(String(query.search.trim())), 'i');
       filter.$or = [
         { action: searchRegex },
         { details: searchRegex },
